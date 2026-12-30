@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="NoWarr"
-config/version="0.1.1"
+config/version="0.1.2"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://assets/tex/icon.png"
 run/main_scene="res://scenes/map.tscn"
@@ -32,4 +32,6 @@ sensors/enable_gravity=true
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+limits/opengl/max_renderable_lights=2
+limits/opengl/max_lights_per_object=2
 textures/vram_compression/import_etc2_astc=true

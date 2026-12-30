@@ -10,6 +10,7 @@ Crowd-Shooter für Android, Godot 4.8 (GDScript, Renderer Compatibility). Oberfl
 ## Befehle
 - Import: `godot --headless --path . --import`
 - Tests: `godot --headless --path . -s tests/run_tests.gd` (inkl. Bot, der alle Level durchspielt)
+- Bedientest mit Touch: `xvfb-run -a godot --path . --audio-driver Dummy --resolution 360x780 -s tests/ui_flow.gd`
 - Bild: `xvfb-run -a godot --path . --audio-driver Dummy --resolution 720x1560 -s tests/shot.gd -- battle 1 5,20 <ordner>`
 - APK: `godot --headless --path . --export-debug Handy build/NoWarr.apk` (arm64), Preset `Emulator` für x86_64
 - Level neu schreiben: `godot --headless --path . -s tools/make_levels.gd`
