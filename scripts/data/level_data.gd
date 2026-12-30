@@ -3,6 +3,8 @@ extends Resource
 ## Describes a level. build_events() reproducibly generates the track from it.
 
 enum Place { GRAVEYARD, RUIN, CRYPT, FIELDS, FROST }
+## What makes a level different from all others. NONE: a track made of sections, up to the great horde.
+enum Rule { NONE, CHAIN, ESCORT, SIEGE, FLIGHT }
 ## Kinds of sections a track can be made of
 const SECTIONS := ["open", "swarm", "cage", "rune", "chest", "fork", "narrow", "pumpkin", "fence", "bell", "portal", "crystal", "altar"]
 
@@ -10,6 +12,12 @@ const SECTIONS := ["open", "swarm", "cage", "rune", "chest", "fork", "narrow", "
 @export var hint := ""             ## shown at the start: what is new in this level
 @export var theme: Place = Place.GRAVEYARD
 @export var level_seed := 1
+@export var rule: Rule = Rule.NONE
+@export var goal := "Keep your squad together"   ## what the second and third star are for
+@export var star_at := Vector2(0.75, 0.92)       ## score needed for the second and third star, see BattleSim.score()
+@export var builder: GDScript                    ## a hand-made level, see LevelBuilder; track and finale are ignored
+@export var reach := 34.0                        ## how far the squad shoots; shorter brings the action closer
+@export var distance := 0.0                      ## length of a hand-made level
 @export var track: PackedStringArray = []   ## one entry of SECTIONS per section
 @export var horde := 12            ## enemies in the last section, the first ones have only a few
 @export var finale := 90           ## size of the great horde at the end
@@ -27,13 +35,14 @@ const SLOT := 14.0
 const FIRST := 44.0
 
 func length() -> float:
-	return FIRST + track.size() * SLOT + 4.0
+	return distance if builder else FIRST + track.size() * SLOT + 4.0
 
 ## Expected damage per second in a section; everything that is shot open scales with it
 func might(i: int) -> float:
 	return 2.6 * (2.5 + 0.9 * i) * enemy_hp
 
 func build_events() -> Array:
+	if builder: return builder.new(self).events()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = level_seed
 	var out := []

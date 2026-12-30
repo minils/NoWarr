@@ -18,6 +18,9 @@ var blobs: MultiMeshInstance3D
 var dying: Array = []
 var camps := {}              ## id -> Node3D
 var chest_nodes := {}
+var rules: RuleView                 ## wagon, banners, avalanche: what only some levels have
+var frost: TextureRect              ## white rim at the bottom while the avalanche is close
+var star_row: Control
 var thing_nodes := {}
 var masks: MultiMeshInstance3D          ## pumpkin heads on the harvest fields
 var _mask_buf := PackedFloat32Array()
@@ -93,6 +96,8 @@ func _ready() -> void:
 	if SaveGame.fancy:
 		for h in heroes + [boss_view]: h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_make_batches()
+	rules = RuleView.new(sim, _dungeon, _halloween)
+	add_child(rules)
 	_make_hud()
 	_draw_world(1.0, 0.0)
 
@@ -180,6 +185,21 @@ func _make_hud() -> void:
 	lbl_coin.custom_minimum_size.x = 90
 	lbl_coin.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	h.add_child(lbl_coin)
+	star_row = Ui.stars(3, 34.0)
+	star_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	mid.add_child(star_row)
+	if level.rule == LevelData.Rule.FLIGHT:
+		var g := Gradient.new(); g.colors = [Color(0.92, 0.97, 1.0, 0.0), Color(0.92, 0.97, 1.0, 1.0)]
+		var gt := GradientTexture2D.new(); gt.gradient = g; gt.fill_from = Vector2(0, 0); gt.fill_to = Vector2(0, 1); gt.width = 4; gt.height = 64
+		frost = TextureRect.new()
+		frost.texture = gt
+		frost.stretch_mode = TextureRect.STRETCH_SCALE
+		frost.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		frost.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		frost.offset_top = -420
+		frost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frost.modulate.a = 0.0
+		root.add_child(frost)
 	boss_box = VBoxContainer.new()
 	boss_box.visible = false
 	boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -189,7 +209,8 @@ func _make_hud() -> void:
 	v.add_child(boss_box)
 	lbl_msg = Ui.label("", 54, Ui.GOLD, true)
 	lbl_msg.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	lbl_msg.offset_top = 330
+	lbl_msg.offset_top = 330; lbl_msg.offset_left = 30; lbl_msg.offset_right = -30
+	lbl_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl_msg.add_theme_constant_override("outline_size", 14)
 	root.add_child(lbl_msg)
 	var chips := HBoxContainer.new()
@@ -237,21 +258,27 @@ func _finish() -> void:
 	_done = true
 	var won := sim.state == BattleSim.State.WON
 	var earned := int(sim.coins)
-	SaveGame.finish(SaveGame.current, won, earned)
+	var bonus := SaveGame.finish(SaveGame.current, won, earned, sim.stars())
 	Audio.play("win" if won else "lost")
-	_result(won, earned)
+	_result(won, earned, bonus)
 
-func _result(won: bool, earned: int) -> void:
+func _result(won: bool, earned: int, bonus: int) -> void:
 	var m := Ui.modal(root)
 	var v: VBoxContainer = m[1]
 	v.add_child(Ui.label(Ui.t("Victory!") if won else Ui.t("Fallen"), 64, Ui.GOLD if won else Color("e27a7a"), true))
-	if won: v.add_child(Ui.label(Ui.t("%s is defeated.") % Ui.t(level.boss_name) if level.boss_name != "" else Ui.t("The great horde is defeated."), 28, Ui.PAPER, true))
+	if won:
+		var row := Ui.stars(sim.stars(), 96.0)
+		row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		v.add_child(row)
+		v.add_child(Ui.label(Ui.t(level.goal), 28, Ui.MOSS.lightened(0.35), true))
 	else: v.add_child(Ui.label(Ui.t("%d%% of the way completed") % roundi(sim.progress() * 100), 28, Ui.PAPER, true))
 	v.add_child(Ui.label(Ui.t("+%d coins\n%d skeletons smashed\nLargest squad: %d") % [earned, sim.kills, sim.peak], 32, Ui.PAPER, true))
+	if bonus > 0: v.add_child(Ui.label(Ui.t("+%d coins for new stars") % bonus, 30, Ui.GOLD, true))
 	if won and SaveGame.current < SaveGame.LEVELS:
 		v.add_child(Ui.button("Next level", func():
 			SaveGame.current += 1
 			get_tree().reload_current_scene()))
+		if sim.stars() < 3: v.add_child(Ui.button("Try again", func(): get_tree().reload_current_scene(), 28))
 	else:
 		v.add_child(Ui.button("Try again", func(): get_tree().reload_current_scene()))
 	v.add_child(Ui.button("Armory", func(): UpgradePanel.open(root, func(): pass)))
@@ -315,7 +342,7 @@ func _consume() -> void:
 			"chip": fx.emit(at + Vector3.UP * 0.6, 5, _thing_color(e[3]), 2.6, 0.13, 0.5)
 			"cage_open", "fence_open", "shatter":
 				if e[0] == "cage_open" and sim.time < 12.0: _say(Ui.t("+%d warriors!") % e[3].n, 1.3)
-				fx.emit(at + Vector3.UP * 0.5, 26, _thing_color("cage" if e[0] == "cage_open" else "fence"), 4.6, 0.17, 0.8)
+				fx.emit(at + Vector3.UP * 0.5, 26, ThingView.ICE if e[3] is String and e[3] == "ice" else _thing_color("cage" if e[0] == "cage_open" else "fence"), 4.6, 0.17, 0.8)
 				sparks.emit(at + Vector3.UP, 16, Ui.GOLD, 4.0, 0.14, 0.7)
 			"rune_full": sparks.emit(at + Vector3.UP * 1.4, 30, Ui.GOLD, 4.5, 0.16, 0.8)
 			"rune_good":
@@ -341,6 +368,29 @@ func _consume() -> void:
 				sparks.emit(at + Vector3.UP, 46, Ui.GOLD, 5.0, 0.16, 0.9)
 				if e[3].gift == "weapon": _say(Ui.t(BattleSim.WEAPONS[mini(sim.weapon, BattleSim.WEAPONS.size() - 1)]) + "!")
 			"altar_out": sparks.emit(at + Vector3.UP * 0.5, 14, Color("50c8b8"), 2.0, 0.16, 0.8, -2.0)
+			"say": _say(Ui.t(e[3]), 2.2)
+			"halt_end":
+				for k in 5: sparks.emit(Vector3((k - 2) * 1.8, 1.0, -10.0), 10, Ui.GOLD, 5.0, 0.16, 0.9)
+			"rescue":
+				sparks.emit(at + Vector3.UP, 60, Ui.GOLD, 7.0, 0.2, 1.0)
+				_say(Ui.t("Reinforcements!"), 2.0)
+			"cargo":
+				fx.emit(at + Vector3.UP * 0.8, 12, Color("f08a28"), 4.0, 0.2, 0.7)
+				_shake = maxf(_shake, 0.18)
+			"banner_hit": fx.emit(at + Vector3.UP * 1.6, 8, Ui.GOLD, 3.0, 0.14, 0.6)
+			"banner_down":
+				fx.emit(at + Vector3.UP * 1.4, 30, Ui.GOLD, 4.5, 0.2, 0.9)
+				_shake = 0.35
+				_say(Ui.t("A banner has fallen!"), 1.8)
+			"ice_open":
+				fx.emit(at + Vector3.UP, 46, ThingView.ICE, 7.0, 0.3, 0.9)
+				sparks.emit(at + Vector3.UP, 30, ThingView.ICE, 6.0, 0.2, 0.7)
+				_shake = 0.3
+			"barricade_open": fx.emit(at + Vector3.UP * 0.6, 34, Color("a56c3c"), 5.0, 0.22, 0.9)
+			"avalanche":
+				sparks.emit(at + Vector3.UP, 90, Color("e8f2ff"), 7.0, 0.4, 1.0, 5.0)
+				_shake = 0.6
+				_say(Ui.t("The avalanche has caught you!"), 1.8)
 			"finale": _say(Ui.t("The great horde!"), 2.4)
 			"boss":
 				boss_box.visible = true
@@ -361,6 +411,8 @@ func _thing_color(kind: String) -> Color:
 		"fence": return Color("8a6a4a")
 		"bell": return Ui.GOLD
 		"rune": return Color("ffd36a")
+		"ice": return ThingView.ICE
+		"barricade": return Color("a56c3c")
 	return Color("9a94b0")
 
 func _blob(n: int, x: float, z: float, s: float) -> int:
@@ -373,7 +425,7 @@ func _blob(n: int, x: float, z: float, s: float) -> int:
 
 func _draw_world(a: float, dt: float) -> void:
 	var s := sim
-	var scroll := BattleSim.SCROLL if s.state == BattleSim.State.RUN else 0.0
+	var scroll := s.scroll
 	var off := (a - 1.0) * BattleSim.DT * scroll     ## offset between two ticks
 	stage.scroll_to(s.travelled + off)
 	var nb := 0
@@ -392,7 +444,7 @@ func _draw_world(a: float, dt: float) -> void:
 		member_x[k] = lerpf(member_x[k], s.slot_x[k], ease_k)
 		member_z[k] = lerpf(member_z[k], s.slot_z[k], ease_k)
 		var h := heroes[s.slot_cls[k]]
-		var anim: Vector2i = h.anims["cheer" if won else "run"]
+		var anim: Vector2i = h.anims["cheer" if won else ("run" if scroll > 0.5 else "idle")]
 		var x := px + member_x[k]
 		h.add(x, 0.0, member_z[k], anim, float(k * 5 % 13), 0.0, 1.0 if won else -1.0)
 		nb = _blob(nb, x, member_z[k], 0.95)
@@ -425,8 +477,23 @@ func _draw_world(a: float, dt: float) -> void:
 			for k in t.n:
 				var r: float = 0.0 if t.n == 1 else 0.36 + 0.05 * t.n
 				h.add(t.x + cos(k * TAU / t.n + 0.5) * r, 0.0 if t.kind == "cage" else 0.42, z + sin(k * TAU / t.n + 0.5) * r * 0.8, h.anims.cheer, t.id * 3.0 + k * 5.0)
+		if t.kind == "ice" and t.n > 0:
+			# Frozen in the middle of a movement
+			for k in t.n: heroes[t.cls].add(t.x + (k % 4 - (mini(t.n, 4) - 1) * 0.5) * 0.62, 0.0, z + 0.1 - (k / 4) * 0.7, heroes[t.cls].anims.cheer, float(k * 7 % 20), 0.35, 1.0, 1.0, true)
 		if t.kind in ["cage", "rune", "pumpkin"]: nb = _blob(nb, t.x, z, 2.8)
 	_prune(thing_nodes, s.things)
+	rules.update(s, a, off, dt)
+	if not s.wagon.is_empty():
+		# Two farmers pull the wagon
+		var wx := lerpf(s.wagon.px, s.wagon.x, a)
+		for k: float in [-0.4, 0.4]: heroes[0].add(wx + k, 0.0, s.wagon.z - 2.0, heroes[0].anims["run" if scroll > 0.5 else "idle"], k * 9.0, 0.0, -1.0)
+		nb = _blob(nb, wx, s.wagon.z, 3.6)
+	if s.chase != INF:
+		var near := clampf(1.0 - s.chase / BattleSim.CHASE, 0.0, 1.0)
+		frost.modulate.a = lerpf(frost.modulate.a, near * near * 0.9 if s.state == BattleSim.State.RUN else 0.0, minf(1.0, dt * 4.0))
+		if s.state == BattleSim.State.RUN and s.chase < 8.0:
+			_shake = maxf(_shake, 0.12 * near)
+			for k in 2: sparks.emit(Vector3(randf_range(-5.0, 5.0), 0.6, rules.front(s) - 0.6), 1, Color("dcecff"), 3.0, 0.3, 0.6, 5.0)
 	for h in heroes: h.finish()
 	# Enemies
 	for f in foes: f.begin()
@@ -505,6 +572,9 @@ func _draw_world(a: float, dt: float) -> void:
 	cam.rotation = Vector3(deg_to_rad(-31.5), 0, -_lean * 0.03)
 	# HUD
 	bar.value = s.progress()
+	# What the squad would get right now
+	star_row.set_meta("lit", 1 + int(s.score() >= level.star_at.x) + int(s.score() >= level.star_at.y))
+	star_row.queue_redraw()
 	boss_box.visible = not s.boss.is_empty()
 	lbl_coin.text = str(int(s.coins))
 	for c in 3:

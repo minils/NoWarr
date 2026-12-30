@@ -15,15 +15,19 @@ var _good := -1
 var _swing := 0.0
 var _props: ShaderMaterial
 var _plants: ShaderMaterial
+var _grown := 1.0                  ## things that appear during a halt rise from the ground
 
 func _init(t: Dictionary, theme: int, dungeon: ShaderMaterial, halloween: ShaderMaterial) -> void:
 	kind = t.kind
 	_props = dungeon; _plants = halloween
 	body = Node3D.new(); add_child(body)
+	if t.z > -45.0: _grown = 0.0
 	match kind:
 		"cage": _cage(theme)
 		"rune": _rune()
-		"pumpkin": _pumpkin()
+		"pumpkin": _pumpkin(t)
+		"ice": _ice(t)
+		"barricade": _barricade()
 		"fence": _fence(theme)
 		"bell": _bell()
 		"portal": _portal()
@@ -94,10 +98,38 @@ func _rune() -> void:
 		parts.append(m)
 	_glow(2.6, Color.WHITE)
 
-func _pumpkin() -> void:
-	_model("b_pumpkin_orange_jackolantern", Vector3.ZERO, 1.35)
-	var f := Stage.flame(0.8); f.position = Vector3(0, 1.5, 0); body.add_child(f)
-	_glow(2.4, Color(1.0, 0.45, 0.1, 0.55))
+func _pumpkin(t: Dictionary) -> void:
+	var big: float = maxf(1.0, t.w / 0.8)
+	var rolls: bool = t.get("vx", 0.0) != 0.0
+	var hub := Node3D.new(); body.add_child(hub); parts.append(hub)
+	var m := _model("b_pumpkin_orange_jackolantern", Vector3.ZERO, 1.35 * big)
+	body.remove_child(m); hub.add_child(m)
+	if rolls:
+		# Turns around its middle
+		hub.position.y = 0.6 * big; m.position.y = -0.6 * big
+	else:
+		var f := Stage.flame(0.8 * big); f.position = Vector3(0, 1.5 * big, 0); body.add_child(f)
+	_glow(2.4 * big, Color(1.0, 0.45, 0.1, 0.55))
+
+## Part of a wall of ice. Thick parts tower over thin ones, and shards break off until there is a gap.
+func _ice(t: Dictionary) -> void:
+	var tall: float = clampf(0.75 + t.thick * 0.17, 1.3, 3.0)
+	var n := maxi(3, roundi(t.w * 2.0 / 0.55))
+	for row in (2 if tall > 1.9 else 1):
+		for k in n:
+			var pr := PrismMesh.new()
+			pr.size = Vector3(0.95, tall * (0.8 + 0.3 * float((k * 7 + row * 3) % 5) / 4.0), 0.7)
+			var m := _solid(pr, Color(ICE.lerp(Color("4f9fe0"), 0.25 * (k % 3) + 0.2 * row), 0.7), Vector3(-t.w + (k + 0.5) * t.w * 2.0 / n, pr.size.y * 0.5, (0.45 if row == 0 else -0.45)))
+			m.rotation = Vector3(0.1 * (k % 3 - 1), 0.5 * (k % 2) - 0.25, 0.13 * ((k * 3) % 3 - 1))
+			parts.append(m)
+	# Breaks from the outside in, so that the frozen warriors are the last thing to be freed
+	parts.sort_custom(func(a, b): return absf(a.position.x) < absf(b.position.x))
+	_glow(t.w * 1.3, Color(0.3, 0.75, 1.0, 0.45))
+
+func _barricade() -> void:
+	for k in 3: parts.append(_model("d_crates_stacked", Vector3((k - 1) * 1.05, 0, 0.1 * k), 0.52, k * 1.3))
+	for k in 2: _model("b_fence_broken", Vector3((k - 0.5) * 1.7, 0, 0.55), 0.45, 0.2 * (k - 0.5))
+	_glow(2.2, Color(1.0, 0.4, 0.2, 0.4))
 
 func _fence(theme: int) -> void:
 	for k in 3:
@@ -151,6 +183,8 @@ func _altar(t: Dictionary) -> void:
 
 func show_state(t: Dictionary, dt: float) -> void:
 	var part_left := clampf(t.hp / t.max, 0.0, 1.0)
+	_grown = minf(1.0, _grown + dt * 2.5)
+	scale = Vector3.ONE * maxf(0.02, _grown)
 	body.scale = Vector3.ONE * (1.0 + 0.06 * t.flash)
 	match kind:
 		"cage", "altar":
@@ -162,10 +196,16 @@ func show_state(t: Dictionary, dt: float) -> void:
 				for k in 6: (parts[k].material_override as StandardMaterial3D).albedo_color = (Color("ffd36a") if n >= 3 else Color("ff5a48")) if k < n else Color("3a2c58")
 				remove_child(patch); patch.queue_free()
 				_glow(2.6, Color(1.0, 0.8, 0.3, 0.75) if n >= 3 else Color(1.0, 0.2, 0.15, 0.6))
-		"pumpkin": body.scale = Vector3.ONE * (1.0 + (1.0 - part_left) * 0.25 + 0.1 * t.flash + 0.03 * sin(Time.get_ticks_msec() * 0.008))
+		"ice", "barricade":
+			for k in parts.size(): parts[k].visible = k < ceili(part_left * parts.size())
+		"pumpkin":
+			if t.get("vx", 0.0) != 0.0: parts[0].rotation.z -= t.vx * dt / 0.65
+			if t.has("fuse"): part_left = 0.0
+			body.scale = Vector3.ONE * (1.0 + (1.0 - part_left) * 0.25 + 0.1 * t.flash + 0.03 * sin(Time.get_ticks_msec() * 0.008))
 		"fence":
 			for k in parts.size(): parts[k].rotation.x = -(1.0 - part_left) * 0.6 + t.flash * 0.08 * (k - 1)
 		"bell":
+			patch.visible = t.get("rest", 0.0) <= 0.0      # silent until it has recovered
 			_swing = maxf(_swing * (1.0 - dt), t.flash)
 			parts[0].rotation.x = sin(Time.get_ticks_msec() * 0.012) * 0.45 * _swing
 		"portal": (parts[0].material_override as ShaderMaterial).set_shader_parameter("power", 0.45 + 0.55 * part_left + t.flash * 0.5)

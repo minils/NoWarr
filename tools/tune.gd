@@ -1,6 +1,6 @@
 extends SceneTree
 ## Measures how players of different skill fare: godot --headless --path . -s tools/tune.gd -- <first level> <last level> [runs]
-## Every run prints warriors at the end / largest squad, progress and time. For balancing only, it changes nothing.
+## Every run prints warriors at the end / largest squad, progress, time, stars and the score they come from. For balancing only, it changes nothing.
 ## Columns: how many ticks (1/30 s) pass between two decisions, and how far the player misses the wanted spot
 const PLAYERS := {"careful": [4, 0.0], "average": [14, 0.8], "clumsy": [24, 1.5], "novice": [34, 2.3]}
 
@@ -24,6 +24,6 @@ func _initialize() -> void:
 					s.events.clear()
 					s.step()
 				wins += int(s.state == BattleSim.State.WON)
-				ends.append("%d/%d %d%% %ds" % [s.total(), s.peak, s.progress() * 100, s.time])
+				ends.append("%d/%d %d%% %ds %d* (%.2f)" % [s.total(), s.peak, s.progress() * 100, s.time, s.stars(), s.score()])
 			print("Level %2d  %-8s won %d/%d   %s" % [n, who, wins, runs, "   ".join(ends)])
 	quit()

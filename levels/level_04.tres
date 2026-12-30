@@ -1,19 +1,26 @@
 [gd_resource type="Resource" script_class="LevelData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/level_data.gd" id="1_nogss"]
+[ext_resource type="Script" path="res://scripts/data/levels/harvest_road.gd" id="1_mjfg0"]
+[ext_resource type="Script" path="res://scripts/data/level_data.gd" id="2_urgyh"]
 
 [resource]
-script = ExtResource("1_nogss")
+script = ExtResource("2_urgyh")
 title = "Harvest Road"
-hint = "Shoot down the fences"
+hint = "Protect the harvest wagon"
 theme = 3
 level_seed = 151
-track = PackedStringArray("cage", "open", "cage", "fence", "cage", "chest", "cage", "pumpkin", "open", "fence", "cage", "narrow", "cage", "rune", "chest", "fence", "cage", "open", "cage", "pumpkin", "cage", "fence", "cage", "chest", "cage", "narrow", "open", "rune", "cage", "fence", "cage", "pumpkin", "chest", "fence", "cage", "open", "cage", "narrow", "cage", "rune", "cage", "chest", "open", "cage")
+rule = 2
+goal = "Bring the cargo home"
+star_at = Vector2(0.59, 0.95)
+builder = ExtResource("1_mjfg0")
+reach = 29.0
+distance = 462.0
+track = PackedStringArray()
 horde = 24
 finale = 225
 enemy_hp = 1.2
 brutes = 0.02
 runners = 0.05
 captives = 1.0
-grace = 72.0
+grace = 150.0
 reward = 100

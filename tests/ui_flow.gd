@@ -49,6 +49,7 @@ func _run() -> void:
 	ok(g.up.damage == 1 and g.coins == 60, "Upgrade bought by tapping")
 	await tap(button("Done"))
 	await tap(button("Settings"))
+	ok(button("Unlock all levels") != null, "Test builds can unlock all levels")
 	await tap(button("English"))
 	ok(g.lang == "de" and current_scene.coin_label.text == "60 coins", "Language switched to German")
 	ok(button("Kippen") == null and button("Wischen") != null, "Settings are shown in German")
@@ -98,5 +99,22 @@ func _run() -> void:
 	await tap(button("To the map"))
 	await wait(4)
 	ok(current_scene.name == "map", "Back to the map")
+	await tap(button("Settings"))
+	await tap(button("Unlock all levels"))
+	await wait(6)
+	ok(g.unlocked == 11 and not current_scene.buttons[9].disabled, "All levels are open")
+	# A victory shows its stars
+	g.current = 3
+	change_scene_to_file("res://scenes/battle.tscn")
+	await wait(5)
+	current_scene.sim.kills = 10; current_scene.sim.blasted = 10
+	current_scene.sim._win()
+	for i in 400:
+		await process_frame
+		if button("Next level"): break
+	ok(button("Next level") != null and g.stars[2] == 3, "Victory earns stars (%d)" % g.stars[2])
+	await tap(button("To the map"))
+	await wait(4)
+	ok(current_scene.name == "map" and current_scene.buttons[2].get_child_count() > 0, "The map shows them")
 	DirAccess.remove_absolute(g.path)
 	quit(1 if fails else 0)

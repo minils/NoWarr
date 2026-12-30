@@ -18,30 +18,38 @@ static func steer(s: BattleSim) -> float:
 	# 2. Dodge what is still in the way at the last moment
 	for c in s.chests + s.things:
 		var k: String = c.get("kind", "chest")
-		if c.z < -4.5 or c.z > 1.0 or k in ["cage", "bell", "altar", "crystal"]: continue
+		if c.z < -4.5 or c.z > 1.0 or k in ["cage", "bell", "altar", "crystal", "ice"]: continue
 		if k == "rune":
 			if absf(c.x - s.sx) > 6.0: continue
 			if s.lit(c) >= 3: return c.x
 		if absf(c.x - s.sx) < c.get("w", 0.9) + s.radius + 0.3: return -signf(c.x) * 3.0
+	# 3. Rules of single levels: light the pumpkin with the largest crowd around it, get through the ice
+	if s.level.rule == LevelData.Rule.CHAIN:
+		var light := _pumpkin(s)
+		if not is_nan(light): return light
+	if s.level.rule == LevelData.Rule.FLIGHT:
+		var gap := _ice(s)
+		if not is_nan(gap): return gap
 	var idle := _losses(s, 0.0)
-	# 3. Fetch recruits if the enemies can still be shot in time afterwards
+	var greed := 1.0 if s.wagon.is_empty() and s.banners.is_empty() else 0.2     # cargo and banners do not come back
+	# 4. Fetch recruits if the enemies can still be shot in time afterwards
 	for r in s.recruits:
 		if r.free or r.pen != 0: continue
 		var way: float = absf(r.x - s.sx) / MOVE
 		var eta: float = -r.z / BattleSim.SCROLL
-		if eta > -0.1 and eta < way + 0.5 and _losses(s, way * 2.0 + 0.3) - idle <= r.n: return r.x
-	# 4. Shoot things open while the enemies leave time for it
+		if eta > -0.1 and eta < way + 0.5 and _losses(s, way * 2.0 + 0.3) - idle <= r.n * greed: return r.x
+	# 5. Shoot things open while the enemies leave time for it
 	var best: Dictionary = {}
 	for t in s.chests + s.things:
-		if t.z < -BattleSim.RANGE + 1.0 or t.z > -2.0 or t.hp <= 0.0 or t.get("kind", "") == "crystal": continue
+		if t.z < -s.level.reach + 1.0 or t.z > -2.0 or t.hp <= 0.0 or t.get("kind", "") in ["crystal", "ice"] or t.get("rest", 0.0) > 0.0: continue
 		if s.state != BattleSim.State.RUN: continue
 		var need: float = t.hp / (s.dps() * 0.8) + absf(t.x - s.sx) / MOVE
-		var worth: int = {"cage": t.get("n", 1), "fence": 4, "altar": 4, "bell": 5, "pumpkin": 7, "portal": 7, "rune": 4}.get(t.get("kind", "chest"), 5)
-		if _losses(s, need) - idle > worth: continue
+		var worth: int = {"cage": t.get("n", 1), "fence": 4, "altar": 4, "bell": 5, "pumpkin": 7, "portal": 7, "rune": 4, "barricade": 5}.get(t.get("kind", "chest"), 5)
+		if _losses(s, need) - idle > worth * greed: continue
 		if t.get("kind", "") == "altar" and t.gift == "weapon" and s.weapon > 0: continue
 		if best.is_empty() or t.z > best.z + 1.0: best = t
 	if not best.is_empty(): return best.x
-	# 5. Stand where the closest enemies are
+	# 6. Stand where the closest enemies are
 	var top := 0.0
 	var x: float = s.boss.x if not s.boss.is_empty() else s.sx
 	var w := s.radius + 0.35
@@ -49,7 +57,7 @@ static func steer(s: BattleSim) -> float:
 		var at := -4.0 + k * 0.5
 		var sum := 0.0
 		for i in s.en:
-			if s.ez[i] < 0.0 and s.ez[i] > -32.0 and absf(s.ex[i] - at) < w: sum += 1.0 / pow(3.0 - s.ez[i], 2.0)
+			if s.ez[i] < 0.0 and s.ez[i] > -s.level.reach + 2.0 and absf(s.ex[i] - at) < w: sum += (2.5 if _at_wagon(s, i) else 1.0) * (1.0 - 0.6 * absf(s.ex[i] - at) / w) / pow(3.0 - s.ez[i], 2.0)
 		sum *= 1.0 - absf(at - s.sx) * 0.03
 		if sum > top: top = sum; x = at
 	if top > 0.0: return x
@@ -59,11 +67,47 @@ static func steer(s: BattleSim) -> float:
 
 const MOVE := 7.0
 
+static func _at_wagon(s: BattleSim, i: int) -> bool:
+	return not s.wagon.is_empty() and s.ez[i] < s.wagon.z and absf(s.ex[i] - s.wagon.x) < 1.2
+
+static func _pumpkin(s: BattleSim) -> float:
+	var best := NAN
+	var most := 3.0
+	for t in s.things:
+		if t.kind != "pumpkin" or t.z < -s.level.reach + 1.0 or t.z > -4.0: continue
+		var shielded := 0
+		var crowd := 0.0
+		for i in s.en:
+			var d := Vector2(s.ex[i] - t.x, s.ez[i] - t.z)
+			if d.length() < t.get("r", s.BLAST): crowd += 1.0
+			if absf(d.x) < 0.6 and d.y > 0.3: shielded += 1
+		for o in s.things:
+			if o.kind == "pumpkin" and o.id != t.id and Vector2(o.x - t.x, o.z - t.z).length() < t.get("r", s.BLAST): crowd += 15.0
+		if shielded > 1: continue
+		crowd += t.z * 0.2
+		if crowd > most: most = crowd; best = t.x + t.get("vx", 0.0) * 0.5
+	return best
+
+static func _ice(s: BattleSim) -> float:
+	var best := NAN
+	var cost := INF
+	var front := -INF
+	for t in s.things:
+		if t.kind == "ice": front = maxf(front, t.z)
+	if front < -s.level.reach + 2.0 or (_losses(s, 1.0) > _losses(s, 0.0)): return best
+	for t in s.things:
+		if t.kind != "ice" or t.z < front - 1.0: continue
+		var secs: float = t.hp / (s.dps() * 0.7) + absf(t.x - s.sx) / MOVE
+		var late := maxf(0.0, secs + front / s.SCROLL) * 2.1
+		var c: float = secs - (1.2 * t.n if late < s.chase - 3.0 else 0.0)
+		if c < cost: cost = c; best = t.x
+	return best
+
 ## Rough number of enemies that get through if the squad starts shooting after the given delay
 static func _losses(s: BattleSim, delay: float) -> int:
 	var order := []
 	for i in s.en:
-		if s.ez[i] < 0.0 and s.ez[i] > -30.0: order.append([-s.ez[i] / (s.SCROLL + s.E_SPEED[s.ety[i]]), s.ehp[i]])
+		if s.ez[i] < 0.0 and s.ez[i] > -30.0: order.append([(-s.ez[i] + (s.wagon.z if _at_wagon(s, i) else 0.0)) / maxf(1.0, s.scroll + s.E_SPEED[s.ety[i]] + (0.0 if s.halt.is_empty() else s.halt.push)), s.ehp[i]])
 	order.sort_custom(func(a, b): return a[0] < b[0])
 	var rate := s.dps() * 0.6
 	var t := delay

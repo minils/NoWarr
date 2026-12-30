@@ -1,19 +1,26 @@
 [gd_resource type="Resource" script_class="LevelData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/level_data.gd" id="1_siyii"]
+[ext_resource type="Script" path="res://scripts/data/levels/frost_pass.gd" id="1_w65xk"]
+[ext_resource type="Script" path="res://scripts/data/level_data.gd" id="2_p2u24"]
 
 [resource]
-script = ExtResource("1_siyii")
+script = ExtResource("2_p2u24")
 title = "Frost Pass"
-hint = "Shoot through the crystals"
+hint = "Run from the avalanche"
 theme = 4
 level_seed = 202
-track = PackedStringArray("cage", "open", "cage", "crystal", "cage", "chest", "cage", "rune", "open", "crystal", "cage", "pumpkin", "cage", "swarm", "chest", "crystal", "cage", "open", "cage", "rune", "cage", "crystal", "cage", "chest", "cage", "pumpkin", "open", "swarm", "cage", "crystal", "cage", "rune", "chest", "crystal", "cage", "open", "cage", "pumpkin", "cage", "swarm", "cage", "chest", "cage", "crystal", "open", "rune", "cage", "crystal", "open", "cage")
+rule = 4
+goal = "Stay ahead of the avalanche"
+star_at = Vector2(0.59, 0.95)
+builder = ExtResource("1_w65xk")
+reach = 25.0
+distance = 522.0
+track = PackedStringArray()
 horde = 32
 finale = 300
-enemy_hp = 1.5
-brutes = 0.03
-runners = 0.08
+enemy_hp = 1.25
+brutes = 0.02
+runners = 0.05
 captives = 1.05
-grace = 72.0
+grace = 150.0
 reward = 160

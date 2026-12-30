@@ -18,7 +18,11 @@ if [ ! -f "$T/linux_debug.x86_64" ] || ! command -v godot >/dev/null; then
   unzip -qjo "$D"/Godot_*templates.tpz 'templates/android_*.apk' 'templates/linux_*.x86_64' templates/version.txt -d "$T"
   rm -rf "$D"
 fi
-[ ! -d /opt/android-sdk ] || [ -d /opt/android-sdk/build-tools/36.1.0 ] || /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager --install "build-tools;36.1.0" >/dev/null
+if [ -d /opt/android-sdk ]; then
+  for P in "build-tools;36.1.0" "platforms;android-36"; do
+    [ -d "/opt/android-sdk/${P/;//}" ] || /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager --install "$P" >/dev/null
+  done
+fi
 mkdir -p "$HOME/.config/godot"
 cat > "$HOME/.config/godot/editor_settings-4.8.tres" <<S
 [gd_resource type="EditorSettings" format=3]

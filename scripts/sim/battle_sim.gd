@@ -6,11 +6,14 @@ extends RefCounted
 const DT := 1.0 / 30.0
 const HALF := 4.6
 const VIEW := 58.0
-const RANGE := 34.0
 const SCROLL := 4.6
 const MAX_ENEMIES := 600
 const MAX_SHOWN := 90
 const SPACING := 0.37
+const CARGO := 20                  ## what the harvest wagon can lose
+const BANNER := 3                  ## enemies it takes to tear down a banner
+const PATIENCE := 5.0             ## seconds a wall of ice can hold up a squad at most
+const CHASE := 12.0                ## largest lead over the avalanche
 
 enum Cls { ARCHER, KNIGHT, MAGE }
 enum State { RUN, BOSS, WON, LOST }
@@ -74,9 +77,24 @@ var pickups: Array = []
 var hazards: Array = []
 var boss: Dictionary = {}
 
+# Rules of single levels, see LevelData.Rule
+var scroll := SCROLL               ## current speed of the track; 0 while the squad holds its ground
+var halt: Dictionary = {}          ## the siege going on right now: {waves, wave, t, push}
+var wagon: Dictionary = {}         ## the harvest wagon in front of the squad, keeps its lane like everybody else
+var banners: Array = []            ## what the squad defends during a siege
+var decor: Array = []              ## scenery that belongs to one spot of the track
+var chase := INF                   ## distance of the avalanche behind the squad
+var bites := 0                     ## how often the avalanche has caught the squad
+var rescued := false               ## the reinforcements have already come
+var slipped := 0                   ## enemies that reached the squad or got past it
+var blasted := 0                   ## enemies that fell to explosions
+
 var _uid := 0
 var _queue: Array
 var _next := 0
+var _waves := 0                    ## waves of all halts together
+var _waves_done := 0
+var _marks: Array = []             ## things that happen when the squad reaches a spot: halts, lane changes, messages
 const COLS := 20
 const ROWS := 64
 var _head := PackedInt32Array()
@@ -86,7 +104,15 @@ func _init(lv: LevelData, up: Dictionary = {}) -> void:
 	level = lv
 	rng.seed = lv.level_seed * 7919 + 13
 	length = lv.length()
-	_queue = lv.build_events()
+	for e in lv.build_events():
+		if e.t in ["halt", "lane", "say"]:
+			_marks.append(e)
+			_waves += e.get("waves", []).size()
+		else: _queue.append(e)
+	if lv.rule == LevelData.Rule.ESCORT: wagon = {"x": 0.0, "px": 0.0, "z": -5.8, "goal": 0.0, "cargo": CARGO, "flash": 0.0}
+	if lv.rule == LevelData.Rule.FLIGHT: chase = CHASE
+	if not wagon.is_empty() and not _marks.is_empty() and _marks[0].t == "lane" and _marks[0].d <= 0.0:
+		wagon.goal = _marks[0].x; wagon.x = wagon.goal; wagon.px = wagon.goal
 	count = [1 + int(up.get("start", 0)), 0, 0]
 	mul_damage = 1.0 + 0.10 * int(up.get("damage", 0))
 	mul_rate = 1.0 + 0.06 * int(up.get("rate", 0))
@@ -110,26 +136,47 @@ func dps() -> float:
 	return d * mul_rate * mul_damage * (1.4 if weapon >= 1 else 1.0) * (1.6 if weapon >= 3 else 1.0) * (1.0 + 0.3 * maxi(0, weapon - 3))
 
 func progress() -> float:
-	return clampf(travelled / length, 0.0, 1.0)
+	# Waves of a halt count like some metres of track
+	return clampf((travelled + _waves_done * 25.0) / (length + _waves * 25.0), 0.0, 1.0)
 
 func step() -> void:
 	time += DT
 	psx = sx
 	if state == State.WON or state == State.LOST:
 		end_time += DT
-	var scroll := SCROLL if state == State.RUN else 0.0
+	# The track slows down softly for a halt, but a wall of ice stops everybody at once
+	var pace := SCROLL if state == State.RUN and halt.is_empty() else 0.0
+	scroll = 0.0 if _blocked() else move_toward(scroll, pace, 14.0 * DT)
 	travelled += scroll * DT
 	_spawn()
+	_reach_marks()
+	_run_halt()
 	_move_squad()
 	if state != State.LOST and state != State.WON: _fire()
 	_move_things(scroll * DT)
-	_move_enemies(scroll)
+	_move_wagon()
+	_move_enemies()
+	_avalanche()
 	_build_grid()
 	_move_bullets()
 	_open_things()
 	if state == State.BOSS: _boss()
 	_hazards()
-	if state == State.RUN and travelled >= length: _enter_boss()
+	if state == State.RUN and halt.is_empty() and travelled >= length: _enter_boss()
+
+## How well the goal of the level was reached, 0 to 1
+func score() -> float:
+	match level.rule:
+		LevelData.Rule.CHAIN: return blasted / float(kills + slipped * 4) if kills + slipped > 0 else 1.0
+		LevelData.Rule.ESCORT: return wagon.cargo / float(CARGO)
+		LevelData.Rule.SIEGE: return banners.filter(func(b): return b.hp > 0).size() / float(maxi(1, banners.size()))
+		LevelData.Rule.FLIGHT: return maxf(0.0, 1.0 - bites * 0.2)
+	return total() / float(maxi(1, peak))
+
+## One star for the victory, two more for the goal of the level
+func stars() -> int:
+	if state != State.WON: return 0
+	return 1 + int(score() >= level.star_at.x) + int(score() >= level.star_at.y)
 
 # --- Track ---------------------------------------------------------------
 
@@ -137,16 +184,94 @@ func _spawn(view := VIEW) -> void:
 	while _next < _queue.size() and _queue[_next].d - travelled < view:
 		var q: Dictionary = _queue[_next]
 		_next += 1
-		var z: float = -(q.d - travelled)
-		var help := aid(q.get("might", 0.0))
-		match q.t:
-			"enemy":
-				if help > 0.99 or rng.randf() < maxf(help, 0.4): add_enemy(q.x, z, q.ty, q.hp)
-			"recruit": recruits.append({"id": uid(), "x": q.x, "z": z, "cls": q.cls, "n": q.n, "pen": q.get("pen", 0), "free": false})
-			"thing": things.append(q.merged({"id": uid(), "z": z, "hp": q.hp * help, "max": q.hp * help, "flash": 0.0, "wait": 0.5}, true))
-			"chest": chests.append({"id": uid(), "x": q.x, "z": z, "hp": q.hp * help, "max": q.hp * help, "flash": 0.0})
-			"wall": walls.append({"id": uid(), "x0": q.x0, "x1": q.x1, "z": z, "len": q.len})
-			"coin": pickups.append({"x": q.x, "z": z})
+		_place(q, -(q.d - travelled))
+
+func _place(q: Dictionary, z: float) -> void:
+	var help := aid(q.get("might", 0.0))
+	match q.t:
+		"enemy":
+			if help > 0.99 or rng.randf() < maxf(help, 0.4): add_enemy(q.x, z, q.ty, q.hp)
+		"recruit": recruits.append({"id": uid(), "x": q.x, "z": z, "cls": q.cls, "n": q.n, "pen": q.get("pen", 0), "free": false})
+		"thing": things.append(q.merged({"id": uid(), "z": z, "hp": q.hp * help, "max": q.hp * help, "flash": 0.0, "wait": 0.5}, true))
+		"chest": chests.append({"id": uid(), "x": q.x, "z": z, "hp": q.hp * help, "max": q.hp * help, "flash": 0.0})
+		"wall": walls.append({"id": uid(), "x0": q.x0, "x1": q.x1, "z": z, "len": q.len})
+		"coin": pickups.append({"x": q.x, "z": z})
+		"banner": banners.append({"id": uid(), "x": q.x, "z": z, "hp": BANNER, "flash": 0.0})
+		"decor": decor.append({"id": uid(), "x": q.x, "z": z, "kind": q.kind})
+
+# --- Rules of single levels --------------------------------------------------
+
+func _reach_marks() -> void:
+	while not _marks.is_empty() and travelled >= _marks[0].d:
+		var m: Dictionary = _marks.pop_front()
+		match m.t:
+			"say": events.append(["say", 0.0, 0.0, m.text])
+			"lane": if not wagon.is_empty(): wagon.goal = m.x
+			"halt": halt = {"waves": m.waves, "push": m.push, "wave": -1, "t": 0.0, "list": [], "stuck": m.get("stuck", false)}
+
+## A halt goes on until its last wave is beaten. A wave starts once the one before it is gone,
+## so there is always a moment to breathe, and it is shorter for those who shoot well.
+func _run_halt() -> void:
+	if halt.is_empty() or state != State.RUN: return
+	halt.t += DT
+	if halt.list.is_empty() and en == 0 and not things.any(func(t): return t.kind == "portal"):
+		if halt.wave + 1 >= halt.waves.size():
+			# What stands around in a siege would only be in the way afterwards
+			for i in range(things.size() - 1, -1, -1):
+				if things[i].get("camp", false):
+					events.append(["shatter", things[i].x, things[i].z, things[i].kind])
+					things.remove_at(i)
+			_waves_done += 1
+			halt = {}
+			events.append(["halt_end", 0.0, -12.0, null])
+			return
+		_waves_done += int(halt.wave >= 0)
+		halt.wave += 1
+		halt.t = 0.0
+		halt.list = halt.waves[halt.wave].list.duplicate()
+		var text: String = halt.waves[halt.wave].get("say", "")
+		if text != "": events.append(["say", 0.0, 0.0, text])
+	while not halt.list.is_empty() and halt.list[0].at <= halt.t: _place(halt.list[0], halt.list[0].z); halt.list.pop_front()
+
+## A wall of ice in front of the squad: nobody gets through before one of its parts breaks
+func _blocked() -> bool:
+	for t in things:
+		if t.kind == "ice" and t.z > -radius - 1.6:
+			# Nobody has to stand in front of the same wall forever
+			for o in things:
+				if o.kind == "ice" and o.wall == t.wall: o.hp = minf(o.hp, dps() * PATIENCE)
+			return true
+	return false
+
+func _move_wagon() -> void:
+	if wagon.is_empty(): return
+	wagon.px = wagon.x
+	wagon.flash = maxf(0.0, wagon.flash - DT * 5.0)
+	if halt.is_empty(): wagon.x = move_toward(wagon.x, wagon.goal, 2.4 * DT)
+
+func _hit_wagon(n: int) -> void:
+	wagon.cargo = maxi(0, wagon.cargo - n)
+	wagon.flash = 1.0
+	events.append(["cargo", wagon.x, wagon.z, n])
+
+func _tear_banner(x: float, n: int) -> void:
+	var best: Dictionary = {}
+	for b in banners:
+		if b.hp > 0 and (best.is_empty() or absf(b.x - x) < absf(best.x - x)): best = b
+	if best.is_empty(): return
+	best.hp = maxi(0, best.hp - n)
+	best.flash = 1.0
+	events.append(["banner_down" if best.hp == 0 else "banner_hit", best.x, best.z, null])
+
+## The avalanche gains ground whenever the squad is held up. Being caught costs warriors but never the last three.
+func _avalanche() -> void:
+	if chase == INF or state != State.RUN: return
+	chase = minf(CHASE, chase + (0.6 if scroll > 1.0 else -3.0) * DT)
+	if chase > 0.0: return
+	bites += 1
+	chase = 8.0
+	events.append(["avalanche", sx, 2.0, null])
+	hurt(clampi(ceili(total() * 0.12), 0, maxi(0, total() - 3)))
 
 ## 1 for a squad as strong as expected, less for one that has fallen behind: it meets fewer enemies and weaker locks,
 ## so that one bad moment does not decide a long level
@@ -209,10 +334,30 @@ func _move_things(dz: float) -> void:
 			pickups.remove_at(i)
 		elif c.z > 9.0: pickups.remove_at(i)
 
+	for a in [banners, decor]:
+		for i in range(a.size() - 1, -1, -1):
+			a[i].z += dz
+			if a[i].has("flash"): a[i].flash = maxf(0.0, a[i].flash - DT * 4.0)
+			elif a[i].z > 14.0: a.remove_at(i)
 	for i in range(things.size() - 1, -1, -1):
 		var t: Dictionary = things[i]
-		t.z += dz
+		t.z += dz + t.get("walk", 0.0) * DT
 		t.flash = maxf(0.0, t.flash - DT * 6.0)
+		if t.get("vx", 0.0) != 0.0:
+			t.x += t.vx * DT
+			if absf(t.x) > 3.9: t.vx = -signf(t.x) * absf(t.vx)
+		if t.get("rest", 0.0) > 0.0:
+			t.rest -= DT
+			if t.rest <= 0.0: t.hp = t.max
+		if t.has("fuse"):
+			t.fuse -= DT
+			if t.fuse <= 0.0: t.hp = 0.0
+		if t.kind == "barricade" and not wagon.is_empty() and t.z > wagon.z - 1.4 and absf(t.x - wagon.x) < t.w + 0.9:
+			events.append(["chest_crash", t.x, t.z, null])
+			_hit_wagon(3)
+			things.remove_at(i)
+			continue
+		if t.kind == "ice": continue
 		if t.kind == "portal" and t.z > -44.0 and t.z < -4.0 and state == State.RUN:
 			t.wait -= DT
 			if t.wait <= 0.0:
@@ -243,8 +388,9 @@ func _open_things() -> void:
 	while again:
 		again = false
 		for t in things:
-			if t.hp > 0.0 or t.kind in ["rune", "crystal"]: continue
-			things.erase(t)
+			if t.hp > 0.0 or t.kind in ["rune", "crystal"] or t.get("rest", 0.0) > 0.0: continue
+			if t.has("again"): t.rest = t.again
+			else: things.erase(t)
 			_open(t)
 			again = true
 			break
@@ -256,12 +402,18 @@ func _open(t: Dictionary) -> void:
 		"fence":
 			for r in recruits:
 				if r.pen == t.pen: r.pen = 0; r.free = true
-		"pumpkin": _explode(t.x, t.z)
-		"bell":
+		"pumpkin": _explode(t.x, t.z, t.get("r", BLAST))
+		"ice":
+			# One gap is enough, the rest of the wall falls to pieces. Whoever is frozen in there stays behind.
+			if t.get("n", 0) > 0: _free(t.cls, t.n, t.x, t.z)
 			for i in en:
-				if ez[i] > -44.0 and ez[i] < 0.0:
-					ez[i] = maxf(ez[i] - 9.0, -60.0)
-					_damage(i, 0.5)
+				if ez[i] < t.z and ez[i] > t.z - 5.0: _damage(i, 3.0 * level.enemy_hp)
+			for i in range(things.size() - 1, -1, -1):
+				if things[i].kind == "ice" and things[i].wall == t.wall:
+					events.append(["shatter", things[i].x, things[i].z, "ice"])
+					things.remove_at(i)
+		"bell":
+			_throw_back(0.5)
 		"portal": coins += 4.0 * mul_coin
 		"altar":
 			if t.gift == "weapon": weapon += 1
@@ -272,16 +424,29 @@ func _open(t: Dictionary) -> void:
 					things.erase(o)
 					break
 
+func _throw_back(dmg: float) -> void:
+	for i in en:
+		if ez[i] > -44.0 and ez[i] < 0.0:
+			ez[i] = maxf(ez[i] - 9.0, -60.0)
+			_damage(i, dmg)
+
 func _free(cls: int, n: int, x: float, z: float) -> void:
 	for k in n: recruits.append({"id": uid(), "x": x + (k - (n - 1) * 0.5) * 0.5, "z": z - (k % 2) * 0.5, "cls": cls, "n": 1, "pen": 0, "free": true})
 
-func _explode(x: float, z: float) -> void:
+const BLAST := 3.0
+
+func _explode(x: float, z: float, reach := BLAST) -> void:
 	for i in en:
 		var dx := ex[i] - x
 		var dz := ez[i] - z
-		if dx * dx + dz * dz < 9.0: _damage(i, 9.0 * level.enemy_hp)
+		if dx * dx + dz * dz < reach * reach:
+			if ehp[i] > 0.0 and ehp[i] <= 9.0 * level.enemy_hp: blasted += 1
+			_damage(i, 9.0 * level.enemy_hp)
 	for o in things:
-		if o.kind != "rune" and o.kind != "crystal" and Vector2(o.x - x, o.z - z).length() < 3.0: o.hp -= 9.0 * level.enemy_hp
+		if o.kind in ["rune", "crystal", "ice"] or Vector2(o.x - x, o.z - z).length() > reach: continue
+		# Pumpkins go off one after another, so that a chain can be watched running
+		if o.kind == "pumpkin": o.fuse = minf(o.get("fuse", INF), 0.13)
+		else: o.hp -= 9.0 * level.enemy_hp
 
 ## The squad runs into something that is still standing
 func _touch(t: Dictionary) -> void:
@@ -295,6 +460,9 @@ func _touch(t: Dictionary) -> void:
 		"pumpkin":
 			_open(t)
 			hurt(maxi(2, total() / 6))
+		"barricade":
+			events.append(["chest_crash", t.x, t.z, null])
+			hurt(maxi(2, total() / 10))
 		"fence", "portal":
 			events.append(["chest_crash", t.x, t.z, null])
 			for r in recruits:
@@ -325,9 +493,21 @@ func hurt(points: int) -> void:
 	if total() < before:
 		events.append(["loss", sx, 0.0, before - total()])
 		_reform()
+	if total() <= 2 and level.builder and not rescued: _rescue()
 	if total() <= 0:
 		state = State.LOST
 		events.append(["lost", sx, 0.0, null])
+
+## Once per battle: when only two are left, the horde is thrown back and fresh warriors come running from behind.
+## The victory stays within reach, but the stars for it are probably gone.
+func _rescue() -> void:
+	rescued = true
+	if total() == 0:
+		count[0] = 1
+		_reform()
+	_throw_back(1.0)
+	_free(Cls.ARCHER, 4 + peak / 4, sx, 8.0)
+	events.append(["rescue", sx, 2.0, null])
 
 func _reform() -> void:
 	var n := mini(total(), MAX_SHOWN)
@@ -388,8 +568,10 @@ func _fire() -> void:
 
 # --- Enemies ----------------------------------------------------------------
 
-func _move_enemies(scroll: float) -> void:
+func _move_enemies() -> void:
 	var reach := radius + 0.3
+	var push: float = 0.0 if halt.is_empty() else halt.push
+	var dams := things.filter(func(t): return t.kind == "ice").map(func(t): return t.z)
 	var i := 0
 	while i < en:
 		var ty := ety[i]
@@ -397,7 +579,7 @@ func _move_enemies(scroll: float) -> void:
 		var x := ex[i]
 		epx[i] = x; epz[i] = z
 		if eflash[i] > 0.0: eflash[i] = maxf(0.0, eflash[i] - DT * 7.0)
-		z += (scroll + E_SPEED[ty]) * DT
+		z += (scroll + E_SPEED[ty] + push) * DT
 		# Enemies keep their lane and never follow the squad: choosing the lane is the point of the game.
 		# Only walls push them aside.
 		for w in walls:
@@ -406,11 +588,21 @@ func _move_enemies(scroll: float) -> void:
 				if w.x0 < -HALF: right = true
 				elif w.x1 > HALF: right = false
 				x += (9.0 if right else -9.0) * DT
+		# Ice holds back the horde as well: it gathers behind the wall
+		for d: float in dams:
+			if epz[i] < d: z = minf(z, maxf(epz[i], d - 1.0 - (eoff[i] + 1.0) * 2.2))
 		ex[i] = x; ez[i] = z
+		if not wagon.is_empty() and absf(z - wagon.z) < 1.2 and absf(x - wagon.x) < 1.15 and state < State.WON:
+			events.append(["clash", x, z, ty])
+			_hit_wagon(E_HIT[ty])
+			_kill(i)
+			kills += 1
+			continue
 		if z > -reach - 0.4 and z < reach + 0.4 and state != State.LOST:
 			var dx := x - sx
 			if dx * dx + z * z < (reach + 0.2) * (reach + 0.2):
 				events.append(["clash", x, z, ty])
+				slipped += 1
 				_kill(i)
 				kills += 1
 				hurt(E_HIT[ty])
@@ -419,6 +611,8 @@ func _move_enemies(scroll: float) -> void:
 		if z > reach + 0.4:
 			if state != State.LOST:
 				events.append(["leak", x, z, ty])
+				slipped += 1
+				if not halt.is_empty(): _tear_banner(x, E_HIT[ty])
 				hurt(E_HIT[ty])
 			_kill(i)
 			continue
@@ -455,7 +649,7 @@ func _move_bullets() -> void:
 		var z := bz[i]
 		bpz[i] = z
 		var nz: float = z - SPEED[bkind[i]] * DT
-		var dead := nz < -RANGE
+		var dead := nz < -level.reach
 		var x := bx[i] + bvx[i] * DT
 		bx[i] = x
 		if absf(x) > 5.0: dead = true
@@ -470,7 +664,7 @@ func _move_bullets() -> void:
 					break
 		if not dead:
 			for t in things:
-				if t.hp <= 0.0 or absf(t.x - x) > t.w or nz > t.z + 0.4 or z < t.z - 0.4: continue
+				if t.hp <= 0.0 or t.get("rest", 0.0) > 0.0 or absf(t.x - x) > t.w or nz > t.z + 0.4 or z < t.z - 0.4: continue
 				if t.kind == "crystal":
 					if bfan[i] == 0: _fan(i, t)
 					continue
@@ -551,6 +745,10 @@ func _hit_chest(c: Dictionary, dmg: float) -> void:
 
 func _enter_boss() -> void:
 	state = State.BOSS
+	if level.builder:
+		# The climax of a hand-made level lies on the track itself
+		_win()
+		return
 	# The track stands still from here on, so everything left has to appear now
 	_spawn(INF)
 	if level.boss_name == "":

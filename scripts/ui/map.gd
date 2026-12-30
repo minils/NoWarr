@@ -43,6 +43,10 @@ func _ready() -> void:
 		b.pressed.connect(_choose.bind(n))
 		root.add_child(b)
 		buttons.append(b)
+		if SaveGame.stars[n - 1] > 0:
+			var st := Ui.stars(SaveGame.stars[n - 1], 36.0)
+			st.position = Vector2(104 * 0.5 - 36.0 * 1.65, 98)
+			b.add_child(st)
 	var top := ColorRect.new()
 	top.color = Color(Ui.NIGHT, 0.88)
 	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
@@ -80,8 +84,12 @@ func _choose(n: int) -> void:
 	var v: VBoxContainer = m[1]
 	v.add_child(Ui.label(Ui.t("Level %d") % n, 32, Ui.DIM, true))
 	v.add_child(Ui.label(lv.title, 50, Ui.GOLD, true))
-	v.add_child(Ui.label(Ui.t("Waiting at the end:\n%s") % Ui.t(lv.boss_name if lv.boss_name != "" else "The great horde"), 30, Ui.PAPER, true))
+	var row := Ui.stars(SaveGame.stars[n - 1], 60.0)
+	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(row)
+	if lv.boss_name != "": v.add_child(Ui.label(Ui.t("Waiting at the end:\n%s") % Ui.t(lv.boss_name), 30, Ui.PAPER, true))
 	v.add_child(Ui.label(Ui.t(lv.hint), 28, Ui.MOSS.lightened(0.35), true))
+	v.add_child(Ui.label(Ui.t("For all stars:\n%s") % Ui.t(lv.goal), 28, Ui.PAPER, true))
 	v.add_child(Ui.label(Ui.t("Reward: %d coins") % lv.reward, 28, Ui.PAPER, true))
 	v.add_child(Ui.button("Set out", func():
 		SaveGame.current = n

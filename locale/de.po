@@ -240,3 +240,105 @@ msgstr "Die große Horde ist besiegt."
 
 msgid "Storm after storm"
 msgstr "Sturm auf Sturm"
+
+msgid "Keep your squad together"
+msgstr "Halte deinen Trupp zusammen"
+
+msgid "Let the pumpkins do the work"
+msgstr "Lass die Kürbisse arbeiten"
+
+msgid "Bring the cargo home"
+msgstr "Bring die Ladung heim"
+
+msgid "Keep the banners flying"
+msgstr "Halte die Banner aufrecht"
+
+msgid "Stay ahead of the avalanche"
+msgstr "Bleib vor der Lawine"
+
+msgid "Shoot the pumpkins, not the horde"
+msgstr "Schieß auf die Kürbisse, nicht auf die Horde"
+
+msgid "Protect the harvest wagon"
+msgstr "Beschütze den Erntewagen"
+
+msgid "Let nobody reach the banners"
+msgstr "Lass niemanden zu den Bannern"
+
+msgid "Run from the avalanche"
+msgstr "Lauf vor der Lawine davon"
+
+msgid "One sets off the next!"
+msgstr "Einer zündet den nächsten!"
+
+msgid "Wait for the right moment!"
+msgstr "Warte auf den richtigen Moment!"
+
+msgid "Light the whole field!"
+msgstr "Zünde das ganze Feld!"
+
+msgid "Clear the road for the wagon!"
+msgstr "Mach dem Wagen den Weg frei!"
+
+msgid "A wheel is broken!"
+msgstr "Ein Rad ist gebrochen!"
+
+msgid "Hold on!"
+msgstr "Haltet durch!"
+
+msgid "Rolling again!"
+msgstr "Es rollt wieder!"
+
+msgid "The gate is in sight!"
+msgstr "Das Tor ist in Sicht!"
+
+msgid "The last storm!"
+msgstr "Der letzte Sturm!"
+
+msgid "Hold the court!"
+msgstr "Haltet den Hof!"
+
+msgid "The bell throws them back!"
+msgstr "Die Glocke wirft sie zurück!"
+
+msgid "Choose a gift!"
+msgstr "Wähle ein Geschenk!"
+
+msgid "Portals! Close them!"
+msgstr "Portale! Schließ sie!"
+
+msgid "The great storm!"
+msgstr "Der große Sturm!"
+
+msgid "The court is yours!"
+msgstr "Der Hof gehört dir!"
+
+msgid "Break through the ice!"
+msgstr "Brich durch das Eis!"
+
+msgid "Frozen warriors!"
+msgstr "Eingefrorene Krieger!"
+
+msgid "They wait behind the ice!"
+msgstr "Sie warten hinter dem Eis!"
+
+msgid "Run for it!"
+msgstr "Lauf um dein Leben!"
+
+msgid "A banner has fallen!"
+msgstr "Ein Banner ist gefallen!"
+
+msgid "The avalanche has caught you!"
+msgstr "Die Lawine hat dich erwischt!"
+
+msgid "+%d coins for new stars"
+msgstr "+%d Münzen für neue Sterne"
+
+msgid "For all stars:\n%s"
+msgstr "Für alle Sterne:\n%s"
+
+msgid "Unlock all levels"
+msgstr "Alle Level freischalten"
+
+msgid "Reinforcements!"
+msgstr "Verstärkung!"

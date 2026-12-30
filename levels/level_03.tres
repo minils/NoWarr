@@ -1,19 +1,26 @@
 [gd_resource type="Resource" script_class="LevelData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/level_data.gd" id="1_r0qmw"]
+[ext_resource type="Script" path="res://scripts/data/levels/pumpkin_field.gd" id="1_juajm"]
+[ext_resource type="Script" path="res://scripts/data/level_data.gd" id="2_48nat"]
 
 [resource]
-script = ExtResource("1_r0qmw")
+script = ExtResource("2_48nat")
 title = "Pumpkin Field"
-hint = "Pumpkins blow up the horde"
+hint = "Shoot the pumpkins, not the horde"
 theme = 3
 level_seed = 134
-track = PackedStringArray("cage", "open", "cage", "pumpkin", "cage", "chest", "cage", "rune", "open", "pumpkin", "cage", "swarm", "cage", "pumpkin", "chest", "rune", "cage", "open", "cage", "pumpkin", "cage", "swarm", "cage", "chest", "cage", "pumpkin", "open", "rune", "cage", "pumpkin", "cage", "swarm", "chest", "pumpkin", "cage", "open", "cage", "rune", "cage", "pumpkin", "open", "cage")
+rule = 1
+goal = "Let the pumpkins do the work"
+star_at = Vector2(0.59, 0.79)
+builder = ExtResource("1_juajm")
+reach = 23.0
+distance = 490.0
+track = PackedStringArray()
 horde = 22
 finale = 200
 enemy_hp = 1.1
 brutes = 0.01
 runners = 0.05
 captives = 1.0
-grace = 72.0
+grace = 150.0
 reward = 90

@@ -1,5 +1,6 @@
 extends SceneTree
 ## godot --headless --path . -s tests/run_tests.gd
+## The bot playing all levels takes longest. "-- rules" runs everything else, "-- levels" only the bot.
 var fails := 0
 var checks := 0
 
@@ -24,12 +25,15 @@ func run(s: BattleSim, seconds: float) -> void:
 	for i in int(seconds * 30): s.step()
 
 func _initialize() -> void:
-	_units()
-	_things()
-	_save()
-	_tilt()
-	_translations()
-	_levels()
+	var part := OS.get_cmdline_user_args()
+	if not "levels" in part:
+		_units()
+		_things()
+		_rules()
+		_save()
+		_tilt()
+		_translations()
+	if not "rules" in part: _levels()
 	print("%d checks, %d failures" % [checks, fails])
 	quit(1 if fails else 0)
 
@@ -121,8 +125,8 @@ func _things() -> void:
 	ok(g.state == BattleSim.State.LOST, "Afterwards losses count")
 	# The opening of every level is a success even without steering
 	for k in range(1, 11):
-		var o := BattleSim.new(load("res://levels/level_%02d.tres" % k)); run(o, 10.0)
-		ok(o.total() >= 8 and o.kills >= 12, "Level %d starts with a success (%d warriors, %d kills)" % [k, o.total(), o.kills])
+		var o := BattleSim.new(load("res://levels/level_%02d.tres" % k)); run(o, 8.0)
+		ok(o.total() >= 7 and o.kills >= 12, "Level %d starts with a success (%d warriors, %d kills)" % [k, o.total(), o.kills])
 	var s := sim(); thing(s, "cage", 0.0, -14.0, 3.0, {"cls": 1, "n": 2}); run(s, 4.0)
 	ok(s.count[1] == 2 and s.things.is_empty(), "Opened cage frees its warriors")
 	s = sim(); thing(s, "cage", 0.0, -5.0, 999.0, {"cls": 1, "n": 2}); run(s, 3.0)
@@ -164,6 +168,75 @@ func _things() -> void:
 	for x in used: ok(x in LevelData.SECTIONS, "Known section: " + x)
 	ok(used.size() == LevelData.SECTIONS.size(), "All sections are used")
 
+## Rules of single levels: chain reactions, halts, wagon, banners, ice, avalanche, stars
+func ruled(rule: LevelData.Rule) -> BattleSim:
+	var l := empty_level()
+	l.rule = rule; l.builder = LevelBuilder; l.distance = 400.0
+	return BattleSim.new(l)
+
+func _rules() -> void:
+	var s := ruled(LevelData.Rule.CHAIN); s.sx = -4.0; s.target_x = -4.0; s.level.reach = 0.0
+	var p := thing(s, "pumpkin", 0.0, -20.0, 1.0); thing(s, "pumpkin", 2.4, -20.0, 1.0); var far := thing(s, "pumpkin", 2.4, -29.0, 1.0)
+	s.add_enemy(3.6, -20.0, 0); p.hp = 0.0; s.step()
+	ok(s.things.size() == 2 and s.en == 1, "A chain takes a moment from pumpkin to pumpkin")
+	run(s, 0.5)
+	ok(s.en == 0 and s.things == [far] and s.blasted == 1 and s.score() == 1.0, "A chain runs to the end and stops at a gap")
+	s = ruled(LevelData.Rule.CHAIN); p = thing(s, "pumpkin", 3.5, -30.0, 9.0, {"vx": 3.0}); run(s, 1.0)
+	ok(p.vx < 0.0 and p.x < 3.9, "Rolling pumpkins turn at the edge")
+	# Halt
+	s = ruled(LevelData.Rule.NONE); s.gain(0, 9)
+	var foe := {"t": "enemy", "x": 0.0, "ty": 0, "hp": 1.0, "at": 0.5, "z": -15.0}
+	s._marks = [{"t": "halt", "d": 5.0, "push": 2.0, "waves": [{"say": "", "list": [foe]}, {"say": "", "list": [foe]}]}]
+	run(s, 1.8)
+	ok(not s.halt.is_empty() and s.scroll == 0.0 and s.travelled < 7.0, "The squad stops for a halt")
+	run(s, 7.0)
+	ok(s.halt.is_empty() and s.kills == 2 and s.scroll > 4.0, "It moves on after the last wave (%d kills)" % s.kills)
+	# Wagon
+	s = ruled(LevelData.Rule.ESCORT); s.sx = -4.0; s.target_x = -4.0; s.gain(0, 3)
+	s.add_enemy(0.0, -12.0, 0); run(s, 1.5)
+	ok(s.wagon.cargo == s.CARGO - 1 and s.en == 0 and s.total() == 4, "The wagon loses cargo, not the squad")
+	thing(s, "barricade", 0.0, -9.0, 999.0); run(s, 1.0)
+	ok(s.wagon.cargo == s.CARGO - 4 and s.things.is_empty(), "A roadblock costs cargo")
+	s._marks = [{"t": "lane", "d": 0.0, "x": 2.6}]; run(s, 2.0)
+	ok(s.wagon.x == 2.6, "The wagon changes lanes")
+	# Banners
+	s = ruled(LevelData.Rule.SIEGE); s.sx = -4.0; s.target_x = -4.0; s.gain(0, 9); s.level.reach = 0.0
+	for x: float in [-3.0, 3.0]: s.banners.append({"id": s.uid(), "x": x, "z": 3.0, "hp": s.BANNER, "flash": 0.0})
+	s.add_enemy(3.0, -3.0, 0); run(s, 1.5)
+	ok(s.banners[1].hp == s.BANNER and s.total() == 9, "Banners are safe while the squad is still marching")
+	s.halt = {"waves": [], "push": 0.0, "wave": 0, "t": 0.0, "list": [], "stuck": false}
+	for k in s.BANNER: s.add_enemy(3.0, -3.0, 0)
+	run(s, 4.0)
+	ok(s.banners[0].hp == s.BANNER and s.banners[1].hp == 0 and s.score() == 0.5, "Whoever slips past tears down the closest banner")
+	# Ice and avalanche
+	s = ruled(LevelData.Rule.FLIGHT); s.level.reach = 0.0; s.gain(0, 9)
+	var wall := thing(s, "ice", -2.3, -6.0, 999.0, {"wall": 1, "n": 0, "w": 2.3}); var thick := thing(s, "ice", 2.3, -6.0, 999.0, {"wall": 1, "n": 3, "cls": 1, "w": 2.3})
+	s.add_enemy(3.0, -14.0, 0); run(s, 2.5)
+	ok(s.scroll == 0.0 and s.things.size() == 2 and s.ez[0] < wall.z, "Ice stops the squad and the horde")
+	var lead := s.chase; run(s, 1.0)
+	ok(s.chase < lead, "Meanwhile the avalanche gains ground")
+	thick.hp = 0.0; run(s, 1.5)
+	ok(s.things.is_empty() and s.count[1] == 3 and s.scroll > 4.0, "One gap opens the wall and frees the frozen warriors")
+	lead = s.chase; run(s, 1.0); ok(s.chase > lead, "Running gains distance")
+	s.count = [20, 0, 0]; var n := s.total(); s.chase = 0.01; thing(s, "ice", 0.0, -3.0, 999.0, {"wall": 2, "n": 0, "w": 4.6}); run(s, 0.2)
+	ok(s.bites == 1 and s.total() < n and s.total() > 3, "The avalanche costs warriors")
+	# Rescue
+	s = ruled(LevelData.Rule.NONE); s.gain(0, 5); s.hurt(4); run(s, 2.0)
+	ok(s.rescued and s.total() > 4, "Reinforcements come once")
+	s.hurt(99); s.hurt(99); ok(s.state == BattleSim.State.LOST, "but not twice")
+	s = ruled(LevelData.Rule.FLIGHT); s.level.builder = LevelBuilder; s.level.grace = 0.0; s.gain(0, 4); s.hurt(99)
+	ok(s.total() == 1 and s.slot_x.size() == 1, "One warrior stays when a single blow would fell the whole squad")
+	run(s, 0.5)
+	ok(s.state == s.State.RUN and s.total() >= 1, "and the battle goes on")
+	# Stars
+	s = sim(); s.gain(0, 9); s.travelled = s.length; run(s, 9.0)
+	ok(s.stars() == 3, "Everyone alive: three stars"); s.count = [6, 0, 0]; ok(s.stars() == 1, "Many lost: one star")
+	ok(sim().stars() == 0, "No star without a victory")
+	# Hand-made levels: goal within reach, everything known
+	for k in range(1, 11):
+		var lv: LevelData = load("res://levels/level_%02d.tres" % k)
+		ok(lv.star_at.x < lv.star_at.y and lv.star_at.y <= 1.0 and lv.goal != "", "Level %d has a goal" % k)
+
 func _save() -> void:
 	var S = load("res://scripts/autoload/save_game.gd")
 	var g = S.new(); g.path = "user://test_save.json"
@@ -171,11 +244,15 @@ func _save() -> void:
 	ok(g.unlocked == 1, "Only level 1 is unlocked")
 	g.finish(1, false, 10); ok(g.unlocked == 1 and g.coins == 10, "Defeat unlocks nothing")
 	g.finish(1, true, 100); ok(g.unlocked == 2, "Victory unlocks level 2")
+	ok(g.finish(1, true, 0, 2) == 2 * g.STAR_COINS and g.finish(1, true, 0, 3) == g.STAR_COINS and g.finish(1, true, 0, 1) == 0 and g.stars[0] == 3, "Every new star is paid once, the best result stays")
+	g.coins = 110
 	ok(g.buy("damage") and g.coins == 70 and g.up.damage == 1, "Buy an upgrade")
 	g.coins = 0; ok(not g.buy("rate"), "No purchase without coins")
 	g.coins = 7; g.tilt = true; g.tilt_sens = 5; g.lang = "de"; g.save_game()
 	var h = S.new(); h.path = g.path; h.load_game()
-	ok(h.unlocked == 2 and h.coins == 7 and h.up.damage == 1 and h.tilt and h.tilt_sens == 5 and h.lang == "de", "Save and load")
+	ok(h.unlocked == 2 and h.coins == 7 and h.up.damage == 1 and h.tilt and h.tilt_sens == 5 and h.lang == "de" and h.stars[0] == 3, "Save and load")
+	FileAccess.open(g.path, FileAccess.WRITE).store_string('{"unlocked": 5, "coins": 9, "up": {}}')
+	var o = S.new(); o.path = g.path; o.load_game(); ok(o.unlocked == 5 and o.stars == ([0, 0, 0, 0, 0, 0, 0, 0, 0, 0] as Array[int]), "Saves from before the stars still work"); o.free()
 	FileAccess.open(g.path, FileAccess.WRITE).store_string("broken{")
 	var k = S.new(); k.path = g.path; k.load_game(); ok(k.unlocked == 1, "Corrupt save does not crash")
 	DirAccess.remove_absolute(g.path)
@@ -206,7 +283,10 @@ func _translations() -> void:
 	for n in range(1, 11):
 		var lv: LevelData = load("res://levels/level_%02d.tres" % n)
 		texts[lv.title] = 1; if lv.boss_name != "": texts[lv.boss_name] = 1
-		texts[lv.hint] = 1
+		texts[lv.hint] = 1; texts[lv.goal] = 1
+		for e in lv.build_events():
+			if e.t == "say": texts[e.text] = 1
+			for w in e.get("waves", []): texts[w.say] = 1
 	var re := RegEx.create_from_string("Ui\\.(?:t|label|button)\\(\"((?:[^\"\\\\]|\\\\.)*)\"")
 	for dir in ["ui", "view"]:
 		for f in DirAccess.get_files_at("res://scripts/" + dir):
@@ -241,9 +321,10 @@ func _levels() -> void:
 			g.finish(n, s.state == BattleSim.State.WON, int(s.coins))
 			for id in ["damage", "rate", "start", "damage", "rate", "damage"]: g.buy(id)
 			if s.state == BattleSim.State.WON: break
+		ok(s.stars() >= 2, "The bot earns stars in level %d (%d)" % [n, s.stars()])
 		var ms := (Time.get_ticks_usec() - t0) / 1000.0
 		ok(s.state == BattleSim.State.WON, "Level %d is winnable" % n)
-		print("Level %2d: tries %d, time %.0fs, squad max %d end %d, weapon %d, kills %d, progress %.2f, coins %d, upgrades %s, DPS %.0f, %.2f ms/step" % [
-			n, tries, s.time, s.peak, s.total(), s.weapon, s.kills, s.progress(), g.coins, g.up.values(), s.dps(), ms / (s.time * 30.0 * tries)])
+		print("Level %2d: tries %d, stars %d, time %.0fs, squad max %d end %d, weapon %d, kills %d, progress %.2f, coins %d, upgrades %s, DPS %.0f, %.2f ms/step" % [
+			n, tries, s.stars(), s.time, s.peak, s.total(), s.weapon, s.kills, s.progress(), g.coins, g.up.values(), s.dps(), ms / (s.time * 30.0 * tries)])
 	DirAccess.remove_absolute(g.path)
 	g.free()

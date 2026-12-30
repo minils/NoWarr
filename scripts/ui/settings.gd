@@ -34,6 +34,12 @@ static func _fill(shade: Control, v: VBoxContainer, closed: Callable) -> void:
 		var ok := Tilt.read_sensor().length() > 1.0
 		v.add_child(Ui.label(Ui.t("Tilt the phone left or right.\nYour pose at the start is the center.") if ok
 			else Ui.t("No motion sensor found.\nSwiping still works."), 24, Ui.DIM, true))
+	# For trying things out: only in test builds and only on the map
+	if OS.is_debug_build() and v.get_tree().current_scene.name == "map" and SaveGame.unlocked <= SaveGame.LEVELS:
+		v.add_child(Ui.button("Unlock all levels", func():
+			SaveGame.unlocked = SaveGame.LEVELS + 1
+			SaveGame.save_game()
+			v.get_tree().reload_current_scene(), 28))
 	v.add_child(Ui.button("Done", func():
 		shade.queue_free()
 		closed.call()))

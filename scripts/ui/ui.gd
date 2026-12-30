@@ -71,6 +71,23 @@ static func button(text: String, action: Callable, size := 34) -> Button:
 		action.call())
 	return b
 
+## Three stars in a row, the first n of them golden. Drawn, because the font has none. The number can be changed with the meta "lit".
+static func stars(n: int, size: float) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(size * 3.3, size)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.set_meta("lit", n)
+	c.draw.connect(func():
+		for k in 3:
+			var mid := Vector2(size * (0.5 + k * 1.15), size * 0.52)
+			for layer in 2:
+				var pts := PackedVector2Array()
+				for i in 10:
+					var a := -PI / 2 + i * PI / 5
+					pts.append(mid + Vector2(cos(a), sin(a)) * size * (0.5 if i % 2 == 0 else 0.24) * (1.0 if layer == 0 else 0.74))
+				c.draw_colored_polygon(pts, NIGHT if layer == 0 else (GOLD if k < int(c.get_meta("lit")) else Color("5a5478"))))
+	return c
+
 static func root(layer: CanvasLayer) -> Control:
 	var c := Control.new()
 	c.theme = theme()
