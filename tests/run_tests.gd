@@ -12,7 +12,7 @@ func ok(cond: bool, what: String) -> void:
 func empty_level() -> LevelData:
 	var l := LevelData.new()
 	for i in 30: l.track.append("open")
-	l.finale = 0; l.boss_hp = 5
+	l.finale = 0; l.boss_name = "Test"; l.boss_hp = 5
 	return l
 
 func sim(up := {}) -> BattleSim:
@@ -76,6 +76,8 @@ func _units() -> void:
 	ok(s.count[1] == 0 and s.count[0] == 1, "Knight falls on the third hit")
 	s.hurt(1)
 	ok(s.state == BattleSim.State.LOST, "Lost without warriors")
+	s = sim(); s.gain(0, 99); s.gain(1, 10); s.gain(2, 10)
+	ok(s.slot_cls.size() == s.MAX_SHOWN and s.slot_cls.count(1) >= 7 and s.slot_cls.count(2) >= 7, "Large squads show every class")
 	# Mages hit an area
 	s = sim(); s.count = [0, 0, 1]; s._reform()
 	for x in [-0.8, 0.0, 0.8]: s.add_enemy(x, -8, 0)
@@ -95,6 +97,10 @@ func _units() -> void:
 	# Boss
 	s = sim(); s.travelled = s.length; run(s, 9.0)
 	ok(s.state == BattleSim.State.WON and s.coins >= s.level.reward, "Defeating the boss grants victory and coins")
+	s = sim(); s.level.boss_name = ""; s.add_enemy(0, -20, 0); s.travelled = s.length; run(s, 0.2)
+	ok(s.state == BattleSim.State.BOSS, "The great horde has to be beaten")
+	run(s, 4.0)
+	ok(s.state == BattleSim.State.WON and s.boss.is_empty(), "Without a boss, beating the horde wins")
 	s = sim(); s.level.boss_hp = 1e9; s.gain(0, 30); s.travelled = s.length; run(s, 90.0)
 	ok(s.state == BattleSim.State.LOST, "An undefeated boss overruns the squad")
 	s = sim(); s.gain(0, 19); s.hazards.append({"id": 1, "kind": 0, "x": 0.0, "z": 0.0, "r": 1.5, "t": 0.1, "max": 1.0}); run(s, 0.3)
@@ -109,6 +115,14 @@ func thing(s: BattleSim, kind: String, x: float, z: float, hp: float, more := {}
 	return t
 
 func _things() -> void:
+	var g := sim(); g.level.grace = 50.0; g.gain(0, 4); g.hurt(20)
+	ok(g.total() == 3, "Nobody loses in the first seconds")
+	g.travelled = 60.0; g.hurt(20)
+	ok(g.state == BattleSim.State.LOST, "Afterwards losses count")
+	# The opening of every level is a success even without steering
+	for k in range(1, 11):
+		var o := BattleSim.new(load("res://levels/level_%02d.tres" % k)); run(o, 10.0)
+		ok(o.total() >= 8 and o.kills >= 12, "Level %d starts with a success (%d warriors, %d kills)" % [k, o.total(), o.kills])
 	var s := sim(); thing(s, "cage", 0.0, -14.0, 3.0, {"cls": 1, "n": 2}); run(s, 4.0)
 	ok(s.count[1] == 2 and s.things.is_empty(), "Opened cage frees its warriors")
 	s = sim(); thing(s, "cage", 0.0, -5.0, 999.0, {"cls": 1, "n": 2}); run(s, 3.0)
@@ -141,12 +155,14 @@ func _things() -> void:
 	ok(fan > 5, "Crystal splits shots")
 	s = sim(); thing(s, "altar", 0.0, -14.0, 3.0, {"pair": 1, "gift": "weapon"}); thing(s, "altar", 4.0, -14.0, 3.0, {"pair": 1, "gift": "warriors", "cls": 0, "n": 3}); run(s, 3.0)
 	ok(s.weapon == 1 and s.total() == 1 and s.things.is_empty(), "Only one of two altars gives its gift")
+	for k in range(1, 11): ok((load("res://levels/level_%02d.tres" % k).boss_name != "") == (k == 10), "Only level 10 has a boss (%d)" % k)
+	s = sim(); ok(s.aid(1000.0) < 0.5 and s.aid(1.0) == 1.0, "Only a weak squad gets help")
 	# Every kind of section appears in the game and only known ones are used
 	var used := {}
 	for k in range(1, 11):
 		for x in load("res://levels/level_%02d.tres" % k).track: used[x] = 1
 	for x in used: ok(x in LevelData.SECTIONS, "Known section: " + x)
-	ok(used.size() == LevelData.SECTIONS.size() - 1, "All sections except the plain one are used")
+	ok(used.size() == LevelData.SECTIONS.size(), "All sections are used")
 
 func _save() -> void:
 	var S = load("res://scripts/autoload/save_game.gd")
@@ -189,7 +205,8 @@ func _translations() -> void:
 	for x in BattleSim.WEAPONS + load("res://scripts/ui/ui.gd").CLS_NAME: texts[x] = 1
 	for n in range(1, 11):
 		var lv: LevelData = load("res://levels/level_%02d.tres" % n)
-		texts[lv.title] = 1; texts[lv.boss_name] = 1; texts[lv.hint] = 1
+		texts[lv.title] = 1; if lv.boss_name != "": texts[lv.boss_name] = 1
+		texts[lv.hint] = 1
 	var re := RegEx.create_from_string("Ui\\.(?:t|label|button)\\(\"((?:[^\"\\\\]|\\\\.)*)\"")
 	for dir in ["ui", "view"]:
 		for f in DirAccess.get_files_at("res://scripts/" + dir):
@@ -202,7 +219,7 @@ func _translations() -> void:
 
 func play(lv: LevelData, up: Dictionary, use_bot: bool) -> BattleSim:
 	var s := BattleSim.new(lv, up)
-	while s.state < BattleSim.State.WON and s.time < 240.0:
+	while s.state < BattleSim.State.WON and s.time < 400.0:
 		if use_bot and int(s.time * 30) % 4 == 0: s.target_x = Bot.steer(s)
 		s.events.clear()
 		s.step()

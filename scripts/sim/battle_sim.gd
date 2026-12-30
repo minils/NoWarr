@@ -133,18 +133,25 @@ func step() -> void:
 
 # --- Track ---------------------------------------------------------------
 
-func _spawn() -> void:
-	while _next < _queue.size() and _queue[_next].d - travelled < VIEW:
+func _spawn(view := VIEW) -> void:
+	while _next < _queue.size() and _queue[_next].d - travelled < view:
 		var q: Dictionary = _queue[_next]
 		_next += 1
 		var z: float = -(q.d - travelled)
+		var help := aid(q.get("might", 0.0))
 		match q.t:
-			"enemy": add_enemy(q.x, z, q.ty, q.hp)
+			"enemy":
+				if help > 0.99 or rng.randf() < maxf(help, 0.4): add_enemy(q.x, z, q.ty, q.hp)
 			"recruit": recruits.append({"id": uid(), "x": q.x, "z": z, "cls": q.cls, "n": q.n, "pen": q.get("pen", 0), "free": false})
-			"thing": things.append(q.merged({"id": uid(), "z": z, "max": q.hp, "flash": 0.0, "wait": 0.5}))
-			"chest": chests.append({"id": uid(), "x": q.x, "z": z, "hp": q.hp, "max": q.hp, "flash": 0.0})
+			"thing": things.append(q.merged({"id": uid(), "z": z, "hp": q.hp * help, "max": q.hp * help, "flash": 0.0, "wait": 0.5}, true))
+			"chest": chests.append({"id": uid(), "x": q.x, "z": z, "hp": q.hp * help, "max": q.hp * help, "flash": 0.0})
 			"wall": walls.append({"id": uid(), "x0": q.x0, "x1": q.x1, "z": z, "len": q.len})
 			"coin": pickups.append({"x": q.x, "z": z})
+
+## 1 for a squad as strong as expected, less for one that has fallen behind: it meets fewer enemies and weaker locks,
+## so that one bad moment does not decide a long level
+func aid(might: float) -> float:
+	return clampf(dps() / might, 0.25, 1.0) if might > 0.0 else 1.0
 
 ## Stable number by which the view finds an object again
 func uid() -> int:
@@ -305,6 +312,7 @@ func gain(cls: int, n: int) -> void:
 
 func hurt(points: int) -> void:
 	if state == State.WON or state == State.LOST: return
+	if travelled < level.grace: points = clampi(total() - 3, 0, points)
 	var before := total()
 	for k in points:
 		if count[1] > 0:
@@ -323,16 +331,22 @@ func hurt(points: int) -> void:
 
 func _reform() -> void:
 	var n := mini(total(), MAX_SHOWN)
-	radius = maxf(0.4, SPACING * sqrt(n))
+	# Large squads stand closer together, so that they still have to choose a lane
+	var gap := SPACING * pow(minf(1.0, 36.0 / maxf(1, n)), 0.3)
+	radius = maxf(0.4, gap * sqrt(n))
 	var pts := []
 	for k in n:
-		var r := SPACING * sqrt(k + 0.3) if n > 1 else 0.0
+		var r := gap * sqrt(k + 0.3) if n > 1 else 0.0
 		pts.append(Vector2(cos(k * 2.39996) * r, sin(k * 2.39996) * r))
 	pts.sort_custom(func(a, b): return a.y < b.y)
+	# Only MAX_SHOWN are drawn; every class keeps its share
+	var share := n / float(maxi(1, total()))
+	var knights := ceili(count[1] * share)
+	var mages := ceili(count[2] * share)
 	slot_x.resize(n); slot_z.resize(n); slot_cls.resize(n)
 	for k in n:
 		slot_x[k] = pts[k].x; slot_z[k] = pts[k].y
-		slot_cls[k] = 1 if k < count[1] else (0 if k < count[1] + count[0] else 2)
+		slot_cls[k] = 1 if k < knights else (0 if k < n - mages else 2)
 
 func _move_squad() -> void:
 	if state == State.LOST: return
@@ -537,6 +551,11 @@ func _hit_chest(c: Dictionary, dmg: float) -> void:
 
 func _enter_boss() -> void:
 	state = State.BOSS
+	# The track stands still from here on, so everything left has to appear now
+	_spawn(INF)
+	if level.boss_name == "":
+		events.append(["finale", 0.0, -30.0, null])
+		return
 	# Right behind the great horde
 	var z := -46.0
 	for i in en: z = minf(z, ez[i] - 3.5)
@@ -553,15 +572,21 @@ func _hit_boss(dmg: float, x: float) -> void:
 	boss.flash = 1.0
 	events.append(["boss_hit", x, boss.z + 0.6, null])
 	if boss.hp <= 0.0:
-		state = State.WON
+		_win()
 		_set_boss_anim("death")
-		hazards.clear()
-		coins += level.reward * mul_coin
 		events.append(["boss_dead", boss.x, boss.z, null])
 		for i in en: events.append(["kill", ex[i], ez[i], ety[i]])
 		en = 0
 
+func _win() -> void:
+	state = State.WON
+	hazards.clear()
+	coins += level.reward * mul_coin
+
 func _boss() -> void:
+	if boss.is_empty():
+		if en == 0: _win()
+		return
 	boss.px = boss.x; boss.pz = boss.z
 	boss.flash = maxf(0.0, boss.flash - DT * 7.0)
 	boss.anim_t += DT
@@ -580,28 +605,28 @@ func _boss() -> void:
 	var rage: float = 1.0 - boss.hp / boss.max
 	var calm := level.boss_calm
 	boss.wait = (3.4 - 1.2 * rage) * calm
-	if level.boss_kind == 0:
-		# Knight: fissures along the track, doubled below half health
-		_set_boss_anim("slam")
-		hazards.append({"id": uid(), "kind": 1, "x": sx, "z": 0.0, "r": 1.25, "t": 1.35 * calm, "max": 1.35 * calm})
-		if rage > 0.5: hazards.append({"id": uid(), "kind": 1, "x": clampf(sx + (3.4 if sx < 0 else -3.4), -4, 4), "z": 0.0, "r": 1.0, "t": 1.8 * calm, "max": 1.8 * calm})
-		if boss.n % 3 == 0: _summon(6)
-	elif level.boss_kind == 2:
-		# Frost knight: ice across the whole track except for one gap
-		_set_boss_anim("slam")
-		var gap := rng.randi() % 3
-		for k in 3:
-			if k != gap: hazards.append({"id": uid(), "kind": 1, "x": (k - 1) * 3.1, "z": 0.0, "r": 1.5, "t": 1.7 * calm, "max": 1.7 * calm})
-		if boss.n % 3 == 0: _summon(7)
-	elif boss.n % 2 == 0:
-		_set_boss_anim("cast")
-		_summon(8 + int(8 * rage))
-	else:
-		# Necromancer: hex circles that strike one after another
-		_set_boss_anim("cast")
-		for k in 2 + (1 if rage > 0.5 else 0):
-			var x := sx if k == 0 else rng.randf_range(-3.6, 3.6)
-			hazards.append({"id": uid(), "kind": 0, "x": x, "z": 0.0, "r": 1.5, "t": 1.3 + k * 0.45, "max": 1.3 + k * 0.45})
+	# The king commands every kind of magic met on the way, one after another
+	match boss.n % 4:
+		1:
+			# Fissure along the track, doubled below half health
+			_set_boss_anim("slam")
+			hazards.append({"id": uid(), "kind": 1, "x": sx, "z": 0.0, "r": 1.25, "t": 1.35 * calm, "max": 1.35 * calm})
+			if rage > 0.5: hazards.append({"id": uid(), "kind": 1, "x": clampf(sx + (3.4 if sx < 0 else -3.4), -4, 4), "z": 0.0, "r": 1.0, "t": 1.8 * calm, "max": 1.8 * calm})
+		2:
+			# Hex circles that strike one after another
+			_set_boss_anim("cast")
+			for k in 2 + (1 if rage > 0.5 else 0):
+				var x := sx if k == 0 else rng.randf_range(-3.6, 3.6)
+				hazards.append({"id": uid(), "kind": 0, "x": x, "z": 0.0, "r": 1.5, "t": (1.3 + k * 0.45) * calm, "max": (1.3 + k * 0.45) * calm})
+		3:
+			# Ice across the whole track except for one gap
+			_set_boss_anim("slam")
+			var gap := rng.randi() % 3
+			for k in 3:
+				if k != gap: hazards.append({"id": uid(), "kind": 1, "x": (k - 1) * 3.1, "z": 0.0, "r": 1.5, "t": 1.7 * calm, "max": 1.7 * calm})
+		0:
+			_set_boss_anim("cast")
+			_summon(8 + int(8 * rage))
 	events.append(["warn", sx, 0.0, null])
 
 func _summon(n: int) -> void:

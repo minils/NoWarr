@@ -86,7 +86,7 @@ func _ready() -> void:
 	var fast := cold.duplicate(); fast.tint = cold.tint * Color("c79aff")
 	foes.append(CrowdRenderer.new("minion", "skeleton", 200, 0.46, fast))
 	for f in foes: add_child(f)
-	boss_view = CrowdRenderer.new("boss_mage" if level.boss_kind == 1 else "boss_knight", "skeleton", 1, 1.75, cold)
+	boss_view = CrowdRenderer.new("boss_knight", "skeleton", 1, 1.75, cold)
 	add_child(boss_view)
 	fx = Fx.new(); add_child(fx)
 	sparks = Fx.new(true); add_child(sparks)
@@ -245,7 +245,7 @@ func _result(won: bool, earned: int) -> void:
 	var m := Ui.modal(root)
 	var v: VBoxContainer = m[1]
 	v.add_child(Ui.label(Ui.t("Victory!") if won else Ui.t("Fallen"), 64, Ui.GOLD if won else Color("e27a7a"), true))
-	if won: v.add_child(Ui.label(Ui.t("%s is defeated.") % Ui.t(level.boss_name), 28, Ui.PAPER, true))
+	if won: v.add_child(Ui.label(Ui.t("%s is defeated.") % Ui.t(level.boss_name) if level.boss_name != "" else Ui.t("The great horde is defeated."), 28, Ui.PAPER, true))
 	else: v.add_child(Ui.label(Ui.t("%d%% of the way completed") % roundi(sim.progress() * 100), 28, Ui.PAPER, true))
 	v.add_child(Ui.label(Ui.t("+%d coins\n%d skeletons smashed\nLargest squad: %d") % [earned, sim.kills, sim.peak], 32, Ui.PAPER, true))
 	if won and SaveGame.current < SaveGame.LEVELS:
@@ -298,7 +298,7 @@ func _consume() -> void:
 			"leak":
 				sparks.emit(at, 8, Color("ff4a3a"), 3.0, 0.16, 0.5)
 				if dying.size() < 70: dying.append([e[1], e[2], e[3], 0.0])
-				if not _warned: _say(Ui.t("Let none slip past!"), 2.2)
+				if not _warned and sim.time > 12.0: _say(Ui.t("Let none slip past!"), 2.2)
 				_warned = true
 			"loss":
 				fx.emit(at, mini(20, 5 * e[3]), Color("ff7a5a"), 3.5, 0.13, 0.5)
@@ -314,6 +314,7 @@ func _consume() -> void:
 			"chest_crash": fx.emit(at, 30, Color("9a6a3a"), 4.5, 0.2, 0.7); _shake = 0.35
 			"chip": fx.emit(at + Vector3.UP * 0.6, 5, _thing_color(e[3]), 2.6, 0.13, 0.5)
 			"cage_open", "fence_open", "shatter":
+				if e[0] == "cage_open" and sim.time < 12.0: _say(Ui.t("+%d warriors!") % e[3].n, 1.3)
 				fx.emit(at + Vector3.UP * 0.5, 26, _thing_color("cage" if e[0] == "cage_open" else "fence"), 4.6, 0.17, 0.8)
 				sparks.emit(at + Vector3.UP, 16, Ui.GOLD, 4.0, 0.14, 0.7)
 			"rune_full": sparks.emit(at + Vector3.UP * 1.4, 30, Ui.GOLD, 4.5, 0.16, 0.8)
@@ -340,6 +341,7 @@ func _consume() -> void:
 				sparks.emit(at + Vector3.UP, 46, Ui.GOLD, 5.0, 0.16, 0.9)
 				if e[3].gift == "weapon": _say(Ui.t(BattleSim.WEAPONS[mini(sim.weapon, BattleSim.WEAPONS.size() - 1)]) + "!")
 			"altar_out": sparks.emit(at + Vector3.UP * 0.5, 14, Color("50c8b8"), 2.0, 0.16, 0.8, -2.0)
+			"finale": _say(Ui.t("The great horde!"), 2.4)
 			"boss":
 				boss_box.visible = true
 				_say(Ui.t(e[3]), 2.4)

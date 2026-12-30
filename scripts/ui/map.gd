@@ -80,7 +80,7 @@ func _choose(n: int) -> void:
 	var v: VBoxContainer = m[1]
 	v.add_child(Ui.label(Ui.t("Level %d") % n, 32, Ui.DIM, true))
 	v.add_child(Ui.label(lv.title, 50, Ui.GOLD, true))
-	v.add_child(Ui.label(Ui.t("Waiting at the end:\n%s") % Ui.t(lv.boss_name), 30, Ui.PAPER, true))
+	v.add_child(Ui.label(Ui.t("Waiting at the end:\n%s") % Ui.t(lv.boss_name if lv.boss_name != "" else "The great horde"), 30, Ui.PAPER, true))
 	v.add_child(Ui.label(Ui.t(lv.hint), 28, Ui.MOSS.lightened(0.35), true))
 	v.add_child(Ui.label(Ui.t("Reward: %d coins") % lv.reward, 28, Ui.PAPER, true))
 	v.add_child(Ui.button("Set out", func():

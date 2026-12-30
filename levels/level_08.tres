@@ -5,17 +5,15 @@
 [resource]
 script = ExtResource("1_kjwko")
 title = "Hall of Ice"
-hint = "Find the gap in the ice"
+hint = "Storm after storm"
 theme = 4
 level_seed = 219
-track = PackedStringArray("cage", "crystal", "portal", "cage", "bell", "chest", "crystal", "narrow", "cage")
-horde = 22
-finale = 235
-enemy_hp = 1.7
-brutes = 0.06
-runners = 0.12
-captives = 2.6
-boss_kind = 2
-boss_name = "Bone Lord Brakk"
-boss_hp = 1500.0
-reward = 180
+track = PackedStringArray("cage", "open", "cage", "crystal", "cage", "chest", "cage", "portal", "open", "fence", "cage", "bell", "cage", "swarm", "chest", "rune", "cage", "open", "cage", "crystal", "cage", "portal", "cage", "chest", "cage", "fence", "open", "bell", "cage", "swarm", "cage", "rune", "chest", "crystal", "cage", "open", "cage", "portal", "cage", "fence", "cage", "chest", "cage", "bell", "open", "swarm", "cage", "rune", "cage", "crystal", "open", "cage")
+horde = 34
+finale = 320
+enemy_hp = 1.6
+brutes = 0.04
+runners = 0.09
+captives = 1.1
+grace = 72.0
+reward = 185

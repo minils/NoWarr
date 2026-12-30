@@ -154,35 +154,11 @@ msgstr "Kein Bewegungssensor gefunden.\nWischen funktioniert weiterhin."
 msgid "The Nameless King"
 msgstr "Der Namenlose König"
 
-msgid "Raven Master Quill"
-msgstr "Rabenmeister Quill"
-
-msgid "Bone Lord Brakk"
-msgstr "Knochenfürst Brakk"
-
-msgid "Necromancer Velka"
-msgstr "Nekromantin Velka"
-
-msgid "Deepcaller Ysh"
-msgstr "Tiefenruferin Ysh"
-
 msgid "Sunken Crypt"
 msgstr "Versunkene Gruft"
 
 msgid "Throne of Silence"
 msgstr "Thron der Stille"
-
-msgid "Grave Knight Osric"
-msgstr "Grabritter Osric"
-
-msgid "Standard-Bearer Ulf"
-msgstr "Bannerträger Ulf"
-
-msgid "Gatekeeper Morn"
-msgstr "Torwächter Morn"
-
-msgid "Reeve Harrow"
-msgstr "Burgvogt Harrow"
 
 msgid "Court of Banners"
 msgstr "Hof der Banner"
@@ -220,9 +196,6 @@ msgstr "Frostpass"
 msgid "Hall of Ice"
 msgstr "Halle aus Eis"
 
-msgid "Frost Knight Hakon"
-msgstr "Frostritter Hakon"
-
 msgid "Shoot the cages open"
 msgstr "Schieß die Käfige auf"
 
@@ -244,9 +217,6 @@ msgstr "Schließ schnell die Portale"
 msgid "Shoot through the crystals"
 msgstr "Schieß durch die Kristalle"
 
-msgid "Find the gap in the ice"
-msgstr "Finde die Lücke im Eis"
-
 msgid "Two altars, but only one gift"
 msgstr "Zwei Altäre, aber nur ein Geschenk"
 
@@ -258,3 +228,15 @@ msgstr "+%d Krieger!"
 
 msgid "Charge it fully!"
 msgstr "Ganz aufladen!"
+
+msgid "The great horde!"
+msgstr "Die große Horde!"
+
+msgid "The great horde"
+msgstr "Die große Horde"
+
+msgid "The great horde is defeated."
+msgstr "Die große Horde ist besiegt."
+
+msgid "Storm after storm"
+msgstr "Sturm auf Sturm"
