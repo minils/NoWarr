@@ -20,6 +20,7 @@ enum Place { GRAVEYARD, RUIN, CRYPT }
 @export var boss_kind := 0         ## 0 skeleton knight, 1 necromancer
 @export var boss_name := ""
 @export var boss_hp := 120.0
+@export var boss_calm := 1.0        ## above 1 the boss attacks less often and warns longer
 @export var reward := 40
 
 const SLOT := 13.0

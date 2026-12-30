@@ -19,5 +19,5 @@ dividers = 2
 narrows = 2
 boss_kind = 1
 boss_name = "Deepcaller Ysh"
-boss_hp = 10000.0
+boss_hp = 5800.0
 reward = 210

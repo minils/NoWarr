@@ -279,9 +279,8 @@ func _move_enemies(scroll: float) -> void:
 		epx[i] = x; epz[i] = z
 		if eflash[i] > 0.0: eflash[i] = maxf(0.0, eflash[i] - DT * 7.0)
 		z += (scroll + E_SPEED[ty]) * DT
-		if z > -17.0 and z < 0.0:
-			var want := sx + eoff[i] * radius
-			x += clampf(want - x, -2.4 * DT, 2.4 * DT)
+		# Enemies keep their lane and never follow the squad: choosing the lane is the point of the game.
+		# Only walls push them aside.
 		for w in walls:
 			if z > w.z - w.len - 2.5 and z < w.z and x > w.x0 - 0.3 and x < w.x1 + 0.3:
 				var right: bool = x > (w.x0 + w.x1) * 0.5
@@ -434,24 +433,23 @@ func _boss() -> void:
 	if boss.z < -19.0:
 		boss.z += 9.0 * DT
 		return
-	boss.z += 0.32 * DT          # advances slowly: time pressure
+	boss.z += 0.25 * DT          # advances slowly: time pressure
 	if boss.z > -radius - 1.5:
 		hurt(9999)
 		return
 	boss.wait -= DT
 	if boss.anim in ["slam", "cast", "taunt"]:
 		if boss.anim_t > 1.6: _set_boss_anim("walk")
-	else:
-		boss.x += clampf(sx * 0.6 - boss.x, -1.1 * DT, 1.1 * DT)
 	if boss.wait > 0.0: return
 	boss.n += 1
 	var rage: float = 1.0 - boss.hp / boss.max
-	boss.wait = 3.4 - 1.2 * rage
+	var calm := level.boss_calm
+	boss.wait = (3.4 - 1.2 * rage) * calm
 	if level.boss_kind == 0:
 		# Knight: fissures along the track, doubled below half health
 		_set_boss_anim("slam")
-		hazards.append({"id": uid(), "kind": 1, "x": sx, "z": 0.0, "r": 1.25, "t": 1.35, "max": 1.35})
-		if rage > 0.5: hazards.append({"id": uid(), "kind": 1, "x": clampf(sx + (3.4 if sx < 0 else -3.4), -4, 4), "z": 0.0, "r": 1.0, "t": 1.8, "max": 1.8})
+		hazards.append({"id": uid(), "kind": 1, "x": sx, "z": 0.0, "r": 1.25, "t": 1.35 * calm, "max": 1.35 * calm})
+		if rage > 0.5: hazards.append({"id": uid(), "kind": 1, "x": clampf(sx + (3.4 if sx < 0 else -3.4), -4, 4), "z": 0.0, "r": 1.0, "t": 1.8 * calm, "max": 1.8 * calm})
 		if boss.n % 3 == 0: _summon(6)
 	elif boss.n % 2 == 0:
 		_set_boss_anim("cast")

@@ -18,5 +18,5 @@ chests = 2
 dividers = 2
 narrows = 1
 boss_name = "Standard-Bearer Ulf"
-boss_hp = 3900.0
+boss_hp = 2500.0
 reward = 110

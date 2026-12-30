@@ -53,6 +53,15 @@ func _units() -> void:
 	# Enemies die from shots
 	s = sim(); s.add_enemy(0, -20, 0); run(s, 2.0)
 	ok(s.en == 0 and s.kills == 1 and s.total() == 1, "Enemy is shot")
+	# Lanes: neither enemies nor the boss follow the squad
+	s = sim(); s.sx = -4.0; s.target_x = -4.0
+	for ty in 3: s.add_enemy(3.0, -12.0 - ty, ty)
+	run(s, 1.5)
+	var kept := s.en == 3
+	for i in s.en: kept = kept and is_equal_approx(s.ex[i], 3.0)
+	ok(kept, "Enemies keep their lane")
+	s = sim(); s.level.boss_hp = 1e9; s.gain(0, 30); s.travelled = s.length; s.target_x = 3.5; run(s, 8.0)
+	ok(s.state == BattleSim.State.BOSS and s.boss.x == 0.0, "Boss keeps its lane")
 	# Contact costs warriors
 	s = sim(); s.gain(0, 4); s.add_enemy(0, -0.8, 0); s.step()
 	ok(s.total() == 4 and s.en == 0, "Contact costs one warrior")

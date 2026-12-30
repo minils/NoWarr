@@ -18,5 +18,6 @@ dividers = 1
 narrows = 1
 boss_kind = 1
 boss_name = "Necromancer Velka"
-boss_hp = 2600.0
+boss_hp = 1300.0
+boss_calm = 1.1
 reward = 85

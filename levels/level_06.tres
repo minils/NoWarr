@@ -19,5 +19,5 @@ dividers = 1
 narrows = 2
 boss_kind = 1
 boss_name = "Raven Master Quill"
-boss_hp = 4500.0
+boss_hp = 3200.0
 reward = 130

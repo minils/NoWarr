@@ -13,5 +13,6 @@ runners = 0.06
 recruits = 1.5
 dividers = 1
 boss_name = "Grave Knight Osric"
-boss_hp = 2000.0
+boss_hp = 1000.0
+boss_calm = 1.2
 reward = 70
