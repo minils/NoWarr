@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="LevelData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/level_data.gd" id="1_iupvt"]
+
+[resource]
+script = ExtResource("1_iupvt")
+title = "Versunkene Gruft"
+theme = 2
+level_seed = 236
+slots = 21
+horde = 32
+horde_growth = 2.2
+enemy_hp = 1.85
+brutes = 0.07
+runners = 0.13
+recruits = 1.7
+chests = 3
+dividers = 2
+narrows = 2
+boss_kind = 1
+boss_name = "Tiefenruferin Ysh"
+boss_hp = 10000.0
+reward = 210

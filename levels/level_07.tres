@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="LevelData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/level_data.gd" id="1_siyii"]
+
+[resource]
+script = ExtResource("1_siyii")
+title = "Kerzengang"
+theme = 2
+level_seed = 202
+slots = 19
+horde = 28
+horde_growth = 2.1
+enemy_hp = 1.55
+brutes = 0.05
+runners = 0.11
+recruits = 1.6
+chests = 3
+dividers = 2
+narrows = 1
+boss_kind = 1
+boss_name = "Dochtpriester Yarn"
+boss_hp = 5500.0
+reward = 155

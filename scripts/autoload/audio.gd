@@ -1,0 +1,53 @@
+extends Node
+## Tonausgabe mit begrenzter Häufigkeit, damit hunderte Treffer nicht übersteuern.
+
+const SFX := {
+	"shot": ["shot", -15.0, 0.075], "kill": ["bone", -11.0, 0.05], "loss": ["enemy_hurt", -7.0, 0.12],
+	"recruit": ["recruit", -4.0, 0.05], "coin": ["coin", -10.0, 0.05], "rune": ["rune", -7.0, 0.05],
+	"chest_open": ["weapon_change", -2.0, 0.1], "chest_crash": ["break", -2.0, 0.1], "burst": ["burst", -13.0, 0.09],
+	"blast": ["blast", -3.0, 0.1], "boss": ["horn", -2.0, 1.0], "boss_dead": ["blast", 0.0, 0.2],
+	"win": ["win", -3.0, 1.0], "lost": ["lose", -3.0, 1.0], "click": ["click", -8.0, 0.03], "warn": ["warn", -9.0, 0.2],
+}
+var _streams := {}
+var _last := {}
+var _pool: Array[AudioStreamPlayer] = []
+var _music := AudioStreamPlayer.new()
+var _track := ""
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for i in 12:
+		var p := AudioStreamPlayer.new()
+		add_child(p); _pool.append(p)
+	add_child(_music)
+	for k in SFX: _streams[k] = load("res://assets/sfx/%s.ogg" % SFX[k][0])
+	apply()
+
+func apply() -> void:
+	AudioServer.set_bus_mute(0, not SaveGame.sound)
+
+func play(id: String) -> void:
+	if not SFX.has(id): return
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _last.get(id, -9.0) < SFX[id][2]: return
+	_last[id] = now
+	for p in _pool:
+		if not p.playing:
+			p.stream = _streams[id]
+			p.volume_db = SFX[id][1]
+			p.pitch_scale = randf_range(0.93, 1.07) if SFX[id][2] < 0.5 else 1.0
+			p.play()
+			return
+
+func music(track: String) -> void:
+	if track == _track: return
+	_track = track
+	var s: AudioStreamOggVorbis = load("res://assets/sfx/music_%s.ogg" % track)
+	s.loop = true
+	_music.stream = s
+	_music.volume_db = -11.0
+	_music.play()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED: AudioServer.set_bus_mute(0, true)
+	elif what == NOTIFICATION_APPLICATION_RESUMED: apply()

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="LevelData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/level_data.gd" id="1_6exii"]
+
+[resource]
+script = ExtResource("1_6exii")
+title = "Stille Gräber"
+level_seed = 117
+slots = 15
+horde = 15
+horde_growth = 1.6
+runners = 0.05
+recruits = 1.5
+dividers = 1
+boss_name = "Grabritter Osric"
+boss_hp = 1100.0
+reward = 55

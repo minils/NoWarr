@@ -1,0 +1,482 @@
+class_name BattleSim
+extends RefCounted
+## Komplette Spiellogik eines Kampfes, ohne Grafik. Fester Takt von 30 Hz.
+## Koordinaten: x quer, z läuft auf den Trupp zu (Trupp bei z = 0, Gegner bei z < 0).
+
+const DT := 1.0 / 30.0
+const HALF := 4.6
+const VIEW := 58.0
+const RANGE := 34.0
+const SCROLL := 4.6
+const MAX_ENEMIES := 600
+const MAX_SHOWN := 90
+const SPACING := 0.37
+
+enum Cls { ARCHER, KNIGHT, MAGE }
+enum State { RUN, BOSS, WON, LOST }
+
+const RATE := [2.6, 1.1, 0.9]      ## Schüsse pro Sekunde
+const DAMAGE := [1.0, 1.6, 1.8]
+const GUARD := 3                   ## Treffer, die ein Ritter aushält
+const SPEED := [28.0, 20.0, 18.0]
+const E_HP := [1.0, 7.0, 0.8]
+const E_SPEED := [1.3, 0.9, 4.2]
+const E_HIT := [1, 3, 1]
+const E_RADIUS := [0.42, 0.62, 0.42]
+const WEAPONS := ["Bolzen", "Schnellfeuer", "Durchschlag", "Runenbolzen", "Meisterrunen"]
+
+var level: LevelData
+var rng := RandomNumberGenerator.new()
+var state: int = State.RUN
+var time := 0.0
+var travelled := 0.0
+var length := 0.0
+var end_time := 0.0
+var events: Array = []             ## [Name, x, z, Zusatz] für Ton und Effekte
+
+# Trupp
+var count := [1, 0, 0]
+var guard := GUARD
+var sx := 0.0
+var psx := 0.0
+var target_x := 0.0
+var weapon := 0
+var acc := [0.0, 0.0, 0.0]
+var slot_x := PackedFloat32Array()
+var slot_z := PackedFloat32Array()
+var slot_cls := PackedInt32Array()
+var radius := 0.4
+var mul_damage := 1.0
+var mul_rate := 1.0
+var mul_coin := 1.0
+var coins := 0.0
+var kills := 0
+var peak := 1
+
+# Gegner (parallele Arrays, Löschen durch Tausch mit dem letzten)
+var en := 0
+var ex := PackedFloat32Array(); var ez := PackedFloat32Array()
+var epx := PackedFloat32Array(); var epz := PackedFloat32Array()
+var ehp := PackedFloat32Array(); var eoff := PackedFloat32Array()
+var ety := PackedInt32Array(); var eflash := PackedFloat32Array()
+
+# Geschosse
+var bn := 0
+var bx := PackedFloat32Array(); var bz := PackedFloat32Array(); var bpz := PackedFloat32Array()
+var bdmg := PackedFloat32Array(); var bkind := PackedInt32Array(); var bpierce := PackedInt32Array()
+
+var recruits: Array = []
+var chests: Array = []
+var walls: Array = []
+var pickups: Array = []
+var hazards: Array = []
+var boss: Dictionary = {}
+
+var _uid := 0
+var _queue: Array
+var _next := 0
+const COLS := 20
+const ROWS := 64
+var _head := PackedInt32Array()
+var _link := PackedInt32Array()
+
+func _init(lv: LevelData, up: Dictionary = {}) -> void:
+	level = lv
+	rng.seed = lv.level_seed * 7919 + 13
+	length = lv.length()
+	_queue = lv.build_events()
+	count = [1 + int(up.get("start", 0)), 0, 0]
+	mul_damage = 1.0 + 0.10 * int(up.get("damage", 0))
+	mul_rate = 1.0 + 0.06 * int(up.get("rate", 0))
+	mul_coin = 1.0 + 0.15 * int(up.get("coin", 0))
+	for a in [ex, ez, epx, epz, ehp, eoff, eflash]: a.resize(MAX_ENEMIES)
+	ety.resize(MAX_ENEMIES)
+	_link.resize(MAX_ENEMIES)
+	_head.resize(COLS * ROWS)
+	for a in [bx, bz, bpz, bdmg]: a.resize(512)
+	bkind.resize(512); bpierce.resize(512)
+	_reform()
+
+func total() -> int:
+	return count[0] + count[1] + count[2]
+
+## Theoretischer Schaden pro Sekunde, für Anzeige und Balance
+func dps() -> float:
+	var d := 0.0
+	for c in 3: d += count[c] * RATE[c] * DAMAGE[c]
+	return d * mul_rate * mul_damage * (1.4 if weapon >= 1 else 1.0) * (1.6 if weapon >= 3 else 1.0) * (1.0 + 0.3 * maxi(0, weapon - 3))
+
+func progress() -> float:
+	return clampf(travelled / length, 0.0, 1.0)
+
+func step() -> void:
+	time += DT
+	psx = sx
+	if state == State.WON or state == State.LOST:
+		end_time += DT
+	var scroll := SCROLL if state == State.RUN else 0.0
+	travelled += scroll * DT
+	_spawn()
+	_move_squad()
+	if state != State.LOST and state != State.WON: _fire()
+	_move_things(scroll * DT)
+	_move_enemies(scroll)
+	_build_grid()
+	_move_bullets()
+	if state == State.BOSS: _boss()
+	_hazards()
+	if state == State.RUN and travelled >= length: _enter_boss()
+
+# --- Strecke ---------------------------------------------------------------
+
+func _spawn() -> void:
+	while _next < _queue.size() and _queue[_next].d - travelled < VIEW:
+		var q: Dictionary = _queue[_next]
+		_next += 1
+		var z: float = -(q.d - travelled)
+		match q.t:
+			"enemy": add_enemy(q.x, z, q.ty, q.hp)
+			"recruit": recruits.append({"id": uid(), "x": q.x, "z": z, "cls": q.cls, "n": q.n})
+			"chest": chests.append({"id": uid(), "x": q.x, "z": z, "hp": q.hp, "max": q.hp, "flash": 0.0})
+			"wall": walls.append({"id": uid(), "x0": q.x0, "x1": q.x1, "z": z, "len": q.len})
+			"coin": pickups.append({"x": q.x, "z": z})
+
+## Feste Nummer, unter der die Darstellung ein Objekt wiederfindet
+func uid() -> int:
+	_uid += 1
+	return _uid
+
+func add_enemy(x: float, z: float, ty: int, hp := 1.0) -> void:
+	if en >= MAX_ENEMIES: return
+	ex[en] = x; ez[en] = z; epx[en] = x; epz[en] = z
+	ehp[en] = E_HP[ty] * hp
+	ety[en] = ty; eflash[en] = 0.0
+	eoff[en] = rng.randf_range(-1.0, 1.0)
+	en += 1
+
+func _kill(i: int) -> void:
+	en -= 1
+	if i != en:
+		ex[i] = ex[en]; ez[i] = ez[en]; epx[i] = epx[en]; epz[i] = epz[en]
+		ehp[i] = ehp[en]; eoff[i] = eoff[en]; ety[i] = ety[en]; eflash[i] = eflash[en]
+
+func _move_things(dz: float) -> void:
+	for i in range(recruits.size() - 1, -1, -1):
+		var r: Dictionary = recruits[i]
+		r.z += dz
+		if absf(r.z) < radius + 0.6 and absf(r.x - sx) < radius + 0.9 and state < State.WON:
+			gain(r.cls, r.n)
+			events.append(["recruit", r.x, r.z, r])
+			recruits.remove_at(i)
+		elif r.z > 9.0: recruits.remove_at(i)
+	for i in range(chests.size() - 1, -1, -1):
+		var c: Dictionary = chests[i]
+		c.z += dz
+		c.flash = maxf(0.0, c.flash - DT * 6.0)
+		if c.z > -radius - 0.6 and c.z < 0.8 and absf(c.x - sx) < radius + 0.9:
+			events.append(["chest_crash", c.x, c.z, null])
+			chests.remove_at(i)
+			hurt(maxi(3, total() / 5))
+		elif c.z > 9.0: chests.remove_at(i)
+	for i in range(walls.size() - 1, -1, -1):
+		walls[i].z += dz
+		if walls[i].z - walls[i].len > 9.0: walls.remove_at(i)
+	for i in range(pickups.size() - 1, -1, -1):
+		var c: Dictionary = pickups[i]
+		c.z += dz
+		if absf(c.z) < radius + 0.5 and absf(c.x - sx) < radius + 0.7:
+			coins += mul_coin
+			events.append(["coin", c.x, c.z, null])
+			pickups.remove_at(i)
+		elif c.z > 9.0: pickups.remove_at(i)
+
+# --- Trupp -----------------------------------------------------------------
+
+func gain(cls: int, n: int) -> void:
+	if cls == Cls.KNIGHT and count[1] == 0: guard = GUARD
+	count[cls] += n
+	peak = maxi(peak, total())
+	_reform()
+
+func hurt(points: int) -> void:
+	if state == State.WON or state == State.LOST: return
+	var before := total()
+	for k in points:
+		if count[1] > 0:
+			guard -= 1
+			if guard <= 0:
+				count[1] -= 1
+				guard = GUARD
+		elif count[0] > 0: count[0] -= 1
+		elif count[2] > 0: count[2] -= 1
+	if total() < before:
+		events.append(["loss", sx, 0.0, before - total()])
+		_reform()
+	if total() <= 0:
+		state = State.LOST
+		events.append(["lost", sx, 0.0, null])
+
+func _reform() -> void:
+	var n := mini(total(), MAX_SHOWN)
+	radius = maxf(0.4, SPACING * sqrt(n))
+	var pts := []
+	for k in n:
+		var r := SPACING * sqrt(k + 0.3) if n > 1 else 0.0
+		pts.append(Vector2(cos(k * 2.39996) * r, sin(k * 2.39996) * r))
+	pts.sort_custom(func(a, b): return a.y < b.y)
+	slot_x.resize(n); slot_z.resize(n); slot_cls.resize(n)
+	for k in n:
+		slot_x[k] = pts[k].x; slot_z[k] = pts[k].y
+		slot_cls[k] = 1 if k < count[1] else (0 if k < count[1] + count[0] else 2)
+
+func _move_squad() -> void:
+	if state == State.LOST: return
+	var lim := HALF - minf(radius, 2.2) * 0.75
+	var goal := clampf(target_x, -lim, lim)
+	sx += clampf(goal - sx, -15.0 * DT, 15.0 * DT)
+	var m := minf(radius, 0.9)
+	for w in walls:
+		if w.z > -m and w.z - w.len < m and sx > w.x0 - m and sx < w.x1 + m:
+			var left: float = w.x0 - m
+			var right: float = w.x1 + m
+			if left < -HALF: sx = right
+			elif right > HALF: sx = left
+			else: sx = left if sx < (left + right) * 0.5 else right
+
+func _fire() -> void:
+	var rate := mul_rate * (1.4 if weapon >= 1 else 1.0)
+	var dmg := mul_damage * (1.6 if weapon >= 3 else 1.0) * (1.0 + 0.3 * maxi(0, weapon - 3))
+	for c in 3:
+		if count[c] == 0: continue
+		acc[c] += count[c] * RATE[c] * rate * DT
+		var k := int(acc[c])
+		if k == 0: continue
+		acc[c] -= k
+		var shots := mini(k, 5 if c == 0 else 2)
+		for s in shots:
+			if bn >= 512: return
+			var o := rng.randi() % slot_x.size()
+			for tries in 6:
+				if slot_cls[o] == c: break
+				o = rng.randi() % slot_x.size()
+			bx[bn] = sx + slot_x[o] * 0.9
+			bz[bn] = slot_z[o] - 0.5; bpz[bn] = bz[bn]
+			bdmg[bn] = DAMAGE[c] * dmg * k / float(shots)
+			bkind[bn] = c
+			bpierce[bn] = (1 if c == 1 else 0) + (1 if weapon >= 2 and c != 2 else 0)
+			bn += 1
+		events.append(["shot", sx, 0.0, c])
+
+# --- Gegner ----------------------------------------------------------------
+
+func _move_enemies(scroll: float) -> void:
+	var reach := radius + 0.3
+	var i := 0
+	while i < en:
+		var ty := ety[i]
+		var z := ez[i]
+		var x := ex[i]
+		epx[i] = x; epz[i] = z
+		if eflash[i] > 0.0: eflash[i] = maxf(0.0, eflash[i] - DT * 7.0)
+		z += (scroll + E_SPEED[ty]) * DT
+		if z > -17.0 and z < 0.0:
+			var want := sx + eoff[i] * radius
+			x += clampf(want - x, -2.4 * DT, 2.4 * DT)
+		for w in walls:
+			if z > w.z - w.len - 2.5 and z < w.z and x > w.x0 - 0.3 and x < w.x1 + 0.3:
+				var right: bool = x > (w.x0 + w.x1) * 0.5
+				if w.x0 < -HALF: right = true
+				elif w.x1 > HALF: right = false
+				x += (9.0 if right else -9.0) * DT
+		ex[i] = x; ez[i] = z
+		if z > -reach - 0.4 and z < reach + 0.4 and state != State.LOST:
+			var dx := x - sx
+			if dx * dx + z * z < (reach + 0.2) * (reach + 0.2):
+				events.append(["clash", x, z, ty])
+				_kill(i)
+				kills += 1
+				hurt(E_HIT[ty])
+				continue
+		if z > 8.0:
+			_kill(i)
+			continue
+		i += 1
+
+func _build_grid() -> void:
+	_head.fill(-1)
+	for i in en:
+		var r := int(-ez[i])
+		if ez[i] > 0.0 or r >= ROWS: continue
+		var c := clampi(int((ex[i] + 5.0) * 2.0), 0, COLS - 1)
+		var k := r * COLS + c
+		_link[i] = _head[k]
+		_head[k] = i
+
+func _find_enemy(x: float, z: float) -> int:
+	var r := int(-z)
+	if r < 0 or r >= ROWS: return -1
+	var c := clampi(int((x + 5.0) * 2.0), 0, COLS - 1)
+	for cc in range(maxi(0, c - 1), mini(COLS, c + 2)):
+		var i := _head[r * COLS + cc]
+		while i >= 0:
+			if ehp[i] > 0.0 and absf(ex[i] - x) < E_RADIUS[ety[i]]: return i
+			i = _link[i]
+	return -1
+
+func _damage(i: int, dmg: float) -> void:
+	ehp[i] -= dmg
+	eflash[i] = 1.0
+
+func _move_bullets() -> void:
+	var i := 0
+	while i < bn:
+		var z := bz[i]
+		bpz[i] = z
+		var nz: float = z - SPEED[bkind[i]] * DT
+		var dead := nz < -RANGE
+		var x := bx[i]
+		for w in walls:
+			if x > w.x0 and x < w.x1 and nz < w.z and z > w.z - w.len:
+				dead = true
+		if not dead:
+			for c in chests:
+				if absf(c.x - x) < 0.95 and nz < c.z + 0.6 and z > c.z - 0.6:
+					_hit_chest(c, bdmg[i])
+					dead = true
+					break
+		if not dead and not boss.is_empty() and boss.hp > 0.0 and absf(boss.x - x) < 1.5 and nz < boss.z + 0.8:
+			_hit_boss(bdmg[i], x)
+			dead = true
+		if not dead:
+			# Jede überstrichene Rasterzeile prüfen
+			var r := int(-z)
+			var r1 := int(-nz)
+			while r <= r1:
+				var e := _find_enemy(x, -float(r) - 0.01)
+				if e >= 0:
+					if bkind[i] == Cls.MAGE:
+						_burst(ex[e], ez[e], bdmg[i])
+						dead = true
+					else:
+						_damage(e, bdmg[i])
+						bpierce[i] -= 1
+						if bpierce[i] < 0: dead = true
+					if dead: break
+				r += 1
+		if dead:
+			bn -= 1
+			if i != bn:
+				bx[i] = bx[bn]; bz[i] = bz[bn]; bpz[i] = bpz[bn]
+				bdmg[i] = bdmg[bn]; bkind[i] = bkind[bn]; bpierce[i] = bpierce[bn]
+			continue
+		bz[i] = nz
+		i += 1
+	# Gefallene Gegner erst jetzt entfernen, damit das Raster gültig bleibt
+	i = 0
+	while i < en:
+		if ehp[i] <= 0.0:
+			events.append(["kill", ex[i], ez[i], ety[i]])
+			kills += 1
+			if state != State.BOSS and rng.randf() < (0.35 if ety[i] == 1 else 0.06):
+				pickups.append({"x": ex[i], "z": ez[i]})
+			_kill(i)
+		else: i += 1
+
+func _burst(x: float, z: float, dmg: float) -> void:
+	events.append(["burst", x, z, null])
+	for i in en:
+		var dx := ex[i] - x
+		var dz := ez[i] - z
+		if dx * dx + dz * dz < 1.7: _damage(i, dmg)
+
+func _hit_chest(c: Dictionary, dmg: float) -> void:
+	if c.hp <= 0.0: return
+	var before := ceili(c.hp / c.max * 5.0)
+	c.hp -= dmg
+	c.flash = 1.0
+	if c.hp <= 0.0:
+		weapon += 1
+		coins += 5.0 * mul_coin
+		events.append(["chest_open", c.x, c.z, WEAPONS[mini(weapon, WEAPONS.size() - 1)]])
+		chests.erase(c)
+	elif ceili(c.hp / c.max * 5.0) < before:
+		events.append(["rune", c.x, c.z, null])
+
+# --- Boss ------------------------------------------------------------------
+
+func _enter_boss() -> void:
+	state = State.BOSS
+	boss = {"x": 0.0, "z": -46.0, "px": 0.0, "pz": -46.0, "hp": level.boss_hp, "max": level.boss_hp,
+		"flash": 0.0, "anim": "walk", "anim_t": 0.0, "wait": 1.6, "n": 0}
+	events.append(["boss", 0.0, -46.0, level.boss_name])
+
+func _set_boss_anim(a: String) -> void:
+	boss.anim = a
+	boss.anim_t = 0.0
+
+func _hit_boss(dmg: float, x: float) -> void:
+	boss.hp -= dmg
+	boss.flash = 1.0
+	events.append(["boss_hit", x, boss.z + 0.6, null])
+	if boss.hp <= 0.0:
+		state = State.WON
+		_set_boss_anim("death")
+		hazards.clear()
+		coins += level.reward * mul_coin
+		events.append(["boss_dead", boss.x, boss.z, null])
+		for i in en: events.append(["kill", ex[i], ez[i], ety[i]])
+		en = 0
+
+func _boss() -> void:
+	boss.px = boss.x; boss.pz = boss.z
+	boss.flash = maxf(0.0, boss.flash - DT * 7.0)
+	boss.anim_t += DT
+	if boss.z < -19.0:
+		boss.z += 9.0 * DT
+		return
+	boss.z += 0.32 * DT          # rückt langsam vor: Zeitdruck
+	if boss.z > -radius - 1.5:
+		hurt(9999)
+		return
+	boss.wait -= DT
+	if boss.anim in ["slam", "cast", "taunt"]:
+		if boss.anim_t > 1.6: _set_boss_anim("walk")
+	else:
+		boss.x += clampf(sx * 0.6 - boss.x, -1.1 * DT, 1.1 * DT)
+	if boss.wait > 0.0: return
+	boss.n += 1
+	var rage: float = 1.0 - boss.hp / boss.max
+	boss.wait = 3.4 - 1.2 * rage
+	if level.boss_kind == 0:
+		# Ritter: Erdspalten quer über die Bahn, ab der Hälfte doppelt
+		_set_boss_anim("slam")
+		hazards.append({"id": uid(), "kind": 1, "x": sx, "z": 0.0, "r": 1.25, "t": 1.35, "max": 1.35})
+		if rage > 0.5: hazards.append({"id": uid(), "kind": 1, "x": clampf(sx + (3.4 if sx < 0 else -3.4), -4, 4), "z": 0.0, "r": 1.0, "t": 1.8, "max": 1.8})
+		if boss.n % 3 == 0: _summon(6)
+	elif boss.n % 2 == 0:
+		_set_boss_anim("cast")
+		_summon(8 + int(8 * rage))
+	else:
+		# Nekromant: Bannkreise, die dem Trupp nacheinander folgen
+		_set_boss_anim("cast")
+		for k in 2 + (1 if rage > 0.5 else 0):
+			var x := sx if k == 0 else rng.randf_range(-3.6, 3.6)
+			hazards.append({"id": uid(), "kind": 0, "x": x, "z": 0.0, "r": 1.5, "t": 1.3 + k * 0.45, "max": 1.3 + k * 0.45})
+	events.append(["warn", sx, 0.0, null])
+
+func _summon(n: int) -> void:
+	for k in n:
+		add_enemy(clampf(boss.x + rng.randf_range(-3.5, 3.5), -4.3, 4.3), boss.z + rng.randf_range(-2.5, 1.5), 0, level.enemy_hp)
+
+func _hazards() -> void:
+	for i in range(hazards.size() - 1, -1, -1):
+		var h: Dictionary = hazards[i]
+		h.t -= DT
+		if h.t > 0.0: continue
+		hazards.remove_at(i)
+		events.append(["blast", h.x, h.z, h.kind])
+		var gap: float = absf(h.x - sx) - h.r
+		if gap < radius * 0.7:
+			# Je weiter der Trupp in der Fläche steht, desto mehr fallen
+			var share := clampf((radius * 0.7 - gap) / (radius * 1.4), 0.1, 1.0)
+			hurt(maxi(2, ceili(total() * 0.45 * share)))

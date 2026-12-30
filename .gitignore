@@ -1,0 +1,9 @@
+.godot/
+build/*
+!build/.gdignore
+*.apk
+*.aab
+*.idsig
+*.keystore
+!tools/debug.keystore
+android/

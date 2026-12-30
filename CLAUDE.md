@@ -1,0 +1,19 @@
+# NoWarr
+
+Crowd-Shooter für Android, Godot 4.8 (GDScript, Renderer Compatibility). Oberfläche und Kommentare auf Deutsch.
+
+## Regeln
+- Eigenständigkeit: keine Gestaltung, Namen, Texte oder Level aus „Total Battle“ übernehmen (keine blau-roten Einheitsfiguren, hellblauen +1-Wände, Zahlenfässer).
+- Nur Assets mit klarer freier Lizenz. Jedes Asset in `assets/CREDITS.md` eintragen.
+- Spiellogik (`scripts/sim`) kennt keine Nodes. Die Darstellung (`scripts/view`) liest nur Zustand und `events`.
+
+## Befehle
+- Import: `godot --headless --path . --import`
+- Tests: `godot --headless --path . -s tests/run_tests.gd` (inkl. Bot, der alle Level durchspielt)
+- Bild: `xvfb-run -a godot --path . --audio-driver Dummy --resolution 720x1560 -s tests/shot.gd -- battle 1 5,20 <ordner>`
+- APK: `godot --headless --path . --export-debug Handy build/NoWarr.apk` (arm64), Preset `Emulator` für x86_64
+- Level neu schreiben: `godot --headless --path . -s tools/make_levels.gd`
+- Figuren neu backen: `godot --headless --path . -s tools/bake_crowd.gd -- <ordner mit entpackten KayKit-Repos>`
+
+Der Export braucht in `~/.config/godot/editor_settings-4.8.tres` die Pfade zu JDK, Android-SDK und `tools/debug.keystore`.
+Das ist ein reiner Debug-Schlüssel (Passwort `android`), damit sich Test-APKs überinstallieren lassen. Nie für den Play Store verwenden.

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="LevelData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/level_data.gd" id="1_dld0a"]
+
+[resource]
+script = ExtResource("1_dld0a")
+title = "Thron der Stille"
+theme = 2
+level_seed = 253
+slots = 23
+horde = 34
+horde_growth = 2.3
+enemy_hp = 2.0
+brutes = 0.08
+runners = 0.14
+recruits = 1.7
+chests = 4
+dividers = 2
+narrows = 2
+boss_name = "Der Namenlose König"
+boss_hp = 14000.0
+reward = 300

@@ -1,0 +1,518 @@
+extends Node3D
+## Zeigt einen Kampf an und reicht Eingaben an BattleSim weiter.
+
+var sim: BattleSim
+var level: LevelData
+var autoplay := false        ## Bot steuert (Vorschaubilder)
+var stage: Stage
+var cam := Camera3D.new()
+var heroes: Array[CrowdRenderer] = []
+var foes: Array[CrowdRenderer] = []
+var boss_view: CrowdRenderer
+var fx: Fx
+var bolts: MultiMeshInstance3D
+var coins: MultiMeshInstance3D
+var blobs: MultiMeshInstance3D
+var dying: Array = []
+var camps := {}              ## Nummer -> Node3D
+var chest_nodes := {}
+var wall_nodes := {}
+var hazard_nodes := {}
+var member_x := PackedFloat32Array()
+var member_z := PackedFloat32Array()
+var _acc := 0.0
+var _shake := 0.0
+var _lean := 0.0
+var _done := false
+
+var root: Control
+var lbl_count: Array[Label] = []
+var lbl_total: Label
+var lbl_coin: Label
+var lbl_msg: Label
+var lbl_fps: Label
+var bar: ProgressBar
+var boss_box: VBoxContainer
+var boss_bar: ProgressBar
+var _msg_t := 0.0
+var _blob_buf := PackedFloat32Array()
+var _bolt_buf := PackedFloat32Array()
+var _coin_buf := PackedFloat32Array()
+var _dungeon: StandardMaterial3D
+
+const BLOBS := 800
+const COINS := 80
+
+func _ready() -> void:
+	level = load(SaveGame.level_path(SaveGame.current))
+	sim = BattleSim.new(level, SaveGame.up)
+	Audio.music("battle")
+	stage = Stage.new()
+	add_child(stage)
+	stage.setup(level.theme, level.level_seed)
+	_dungeon = Stage.atlas("dungeon")
+	cam.keep_aspect = Camera3D.KEEP_WIDTH
+	cam.fov = 40
+	cam.far = 120
+	add_child(cam)
+	var warm := {"light_col": Color("fff0d0"), "rim_col": Color("c79a3a"), "shade_col": Color("5a5478")}
+	for id in ["archer", "knight", "mage"]:
+		var r := CrowdRenderer.new(id, id, 110, 0.5, warm)
+		add_child(r); heroes.append(r)
+	var cold := {"light_col": Color("f4f0ff"), "rim_col": Color("8a3fd0"), "shade_col": Color("4c3a78")}
+	foes.append(CrowdRenderer.new("minion", "skeleton", BattleSim.MAX_ENEMIES, 0.5, cold))
+	foes.append(CrowdRenderer.new("brute", "skeleton", 160, 0.74, cold))
+	var fast := cold.duplicate(); fast.tint = Color("c79aff")
+	foes.append(CrowdRenderer.new("minion", "skeleton", 200, 0.46, fast))
+	for f in foes: add_child(f)
+	boss_view = CrowdRenderer.new("boss_mage" if level.boss_kind == 1 else "boss_knight", "skeleton", 1, 1.75, cold)
+	add_child(boss_view)
+	fx = Fx.new(); add_child(fx)
+	_make_batches()
+	_make_hud()
+	_draw_world(1.0, 0.0)
+
+func _batch(mesh: Mesh, mat: Material, cap: int, colors: bool) -> MultiMeshInstance3D:
+	var m := MultiMeshInstance3D.new()
+	m.multimesh = MultiMesh.new()
+	m.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	m.multimesh.use_colors = colors
+	m.multimesh.mesh = mesh
+	m.multimesh.instance_count = cap
+	m.multimesh.visible_instance_count = 0
+	m.material_override = mat
+	m.custom_aabb = AABB(Vector3(-20, -5, -80), Vector3(40, 20, 110))
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+	return m
+
+func _make_batches() -> void:
+	var bm := StandardMaterial3D.new()
+	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bm.vertex_color_use_as_albedo = true
+	var box := BoxMesh.new(); box.size = Vector3.ONE
+	bolts = _batch(box, bm, 512, true)
+	_bolt_buf.resize(512 * 16)
+	coins = _batch(Stage.prop("d_coin"), _dungeon, COINS, false)
+	_coin_buf.resize(COINS * 12)
+	var g := Gradient.new()
+	g.colors = [Color(0, 0, 0, 0.5), Color(0, 0, 0, 0.38), Color(0, 0, 0, 0)]
+	g.offsets = [0.0, 0.5, 1.0]
+	var gt := GradientTexture2D.new()
+	gt.gradient = g; gt.fill = GradientTexture2D.FILL_RADIAL; gt.fill_from = Vector2(.5, .5); gt.fill_to = Vector2(1, .5)
+	gt.width = 64; gt.height = 64
+	var sm := StandardMaterial3D.new()
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.albedo_texture = gt
+	var pm := PlaneMesh.new(); pm.size = Vector2.ONE
+	blobs = _batch(pm, sm, BLOBS, false)
+	_blob_buf.resize(BLOBS * 12)
+
+# --- Oberfläche -------------------------------------------------------------
+
+func _bar(col: Color, h: float) -> ProgressBar:
+	var b := ProgressBar.new()
+	b.show_percentage = false
+	b.custom_minimum_size.y = h
+	b.max_value = 1.0
+	b.step = 0.0
+	var bg := StyleBoxFlat.new(); bg.bg_color = Color(Ui.NIGHT, 0.85); bg.set_corner_radius_all(int(h / 2)); bg.set_border_width_all(3); bg.border_color = Ui.NIGHT
+	var fg := StyleBoxFlat.new(); fg.bg_color = col; fg.set_corner_radius_all(int(h / 2)); fg.set_border_width_all(3); fg.border_color = Ui.NIGHT
+	b.add_theme_stylebox_override("background", bg)
+	b.add_theme_stylebox_override("fill", fg)
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return b
+
+func _make_hud() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	root = Ui.root(layer)
+	var y := Ui.safe_top(self)
+	var v := VBoxContainer.new()
+	v.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	v.offset_left = 26; v.offset_right = -26; v.offset_top = y
+	v.add_theme_constant_override("separation", 8)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(v)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 16)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(h)
+	var pause := Ui.button("II", _pause, 30)
+	pause.custom_minimum_size = Vector2(76, 70)
+	h.add_child(pause)
+	var mid := VBoxContainer.new()
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mid.add_child(Ui.label(level.title, 26, Ui.PAPER, true))
+	bar = _bar(Ui.GOLD, 20)
+	mid.add_child(bar)
+	h.add_child(mid)
+	lbl_coin = Ui.label("0", 34, Ui.GOLD)
+	lbl_coin.custom_minimum_size.x = 90
+	lbl_coin.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	h.add_child(lbl_coin)
+	boss_box = VBoxContainer.new()
+	boss_box.visible = false
+	boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_box.add_child(Ui.label(level.boss_name, 36, Color("e2c4ff"), true))
+	boss_bar = _bar(Ui.VIOLET, 34)
+	boss_box.add_child(boss_bar)
+	v.add_child(boss_box)
+	lbl_msg = Ui.label("", 54, Ui.GOLD, true)
+	lbl_msg.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	lbl_msg.offset_top = 330
+	lbl_msg.add_theme_constant_override("outline_size", 14)
+	root.add_child(lbl_msg)
+	var chips := HBoxContainer.new()
+	chips.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	chips.offset_top = -92; chips.offset_bottom = -34
+	chips.alignment = BoxContainer.ALIGNMENT_CENTER
+	chips.add_theme_constant_override("separation", 34)
+	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(chips)
+	for c in 3:
+		var l := Ui.label("", 30, Ui.CLS_COL[c])
+		chips.add_child(l); lbl_count.append(l)
+	lbl_fps = Ui.label("", 20, Ui.DIM)
+	lbl_fps.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	lbl_fps.offset_top = -30; lbl_fps.offset_left = 10
+	lbl_fps.visible = OS.is_debug_build()
+	root.add_child(lbl_fps)
+	if SaveGame.current == 1: _say("Wische, um den\nTrupp zu lenken", 4.0)
+
+func _say(text: String, secs := 1.8) -> void:
+	lbl_msg.text = text
+	_msg_t = secs
+
+func _pause() -> void:
+	if _done or get_tree().paused: return
+	get_tree().paused = true
+	var m := Ui.modal(root)
+	m[0].process_mode = Node.PROCESS_MODE_ALWAYS
+	var v: VBoxContainer = m[1]
+	v.add_child(Ui.label("Pause", 52, Ui.GOLD, true))
+	v.add_child(Ui.button("Weiter", func():
+		get_tree().paused = false
+		m[0].queue_free()))
+	v.add_child(Ui.button("Zur Karte", _to_map, 28))
+
+func _to_map() -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://scenes/map.tscn")
+
+func _finish() -> void:
+	_done = true
+	var won := sim.state == BattleSim.State.WON
+	var earned := int(sim.coins)
+	SaveGame.finish(SaveGame.current, won, earned)
+	Audio.play("win" if won else "lost")
+	_result(won, earned)
+
+func _result(won: bool, earned: int) -> void:
+	var m := Ui.modal(root)
+	var v: VBoxContainer = m[1]
+	v.add_child(Ui.label("Sieg!" if won else "Gefallen", 64, Ui.GOLD if won else Color("e27a7a"), true))
+	if won: v.add_child(Ui.label("%s ist besiegt." % level.boss_name, 28, Ui.PAPER, true))
+	else: v.add_child(Ui.label("%d %% der Strecke geschafft" % roundi(sim.progress() * 100), 28, Ui.PAPER, true))
+	v.add_child(Ui.label("+%d Münzen\n%d Skelette zerschlagen\nGrößter Trupp: %d" % [earned, sim.kills, sim.peak], 32, Ui.PAPER, true))
+	if won and SaveGame.current < SaveGame.LEVELS:
+		v.add_child(Ui.button("Nächstes Level", func():
+			SaveGame.current += 1
+			get_tree().reload_current_scene()))
+	else:
+		v.add_child(Ui.button("Noch einmal", func(): get_tree().reload_current_scene()))
+	v.add_child(Ui.button("Rüstkammer", func(): UpgradePanel.open(root, func(): pass)))
+	v.add_child(Ui.button("Zur Karte", _to_map, 28))
+
+func _unhandled_input(ev: InputEvent) -> void:
+	if ev is InputEventMouseMotion and ev.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		var w := get_viewport().get_visible_rect().size.x
+		sim.target_x = clampf(sim.target_x + ev.relative.x / w * 12.5, -BattleSim.HALF, BattleSim.HALF)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if root: _pause()
+
+# --- Bild ------------------------------------------------------------------
+
+func _process(dt: float) -> void:
+	_acc = minf(_acc + dt, 0.2)
+	while _acc >= BattleSim.DT:
+		_acc -= BattleSim.DT
+		if autoplay: sim.target_x = Bot.steer(sim)
+		sim.step()
+		_consume()
+	_draw_world(_acc / BattleSim.DT, dt)
+	if not _done and sim.end_time > (2.6 if sim.state == BattleSim.State.WON else 1.4): _finish()
+
+func _consume() -> void:
+	for e in sim.events:
+		var at := Vector3(e[1], 0.5, e[2])
+		Audio.play(e[0])
+		match e[0]:
+			"kill":
+				if dying.size() < 70: dying.append([e[1], e[2], e[3], 0.0])
+				fx.emit(at, 3, Color("e9e2cf"), 2.6, 0.12, 0.45)
+			"clash": 
+				fx.emit(at, 6, Color("e9e2cf"), 3.5, 0.14, 0.5)
+				if dying.size() < 70: dying.append([e[1], e[2], e[3], 0.0])
+			"loss":
+				fx.emit(at, mini(20, 5 * e[3]), Color("ff7a5a"), 3.5, 0.13, 0.5)
+				_shake = maxf(_shake, minf(0.35, 0.06 * e[3]))
+			"recruit":
+				fx.emit(at, 14, Ui.CLS_COL[e[3].cls], 3.6, 0.13, 0.7, 5.0)
+			"coin": fx.emit(at, 4, Ui.GOLD, 2.4, 0.09, 0.4)
+			"burst": fx.emit(at, 9, Color("6fe0ff"), 3.4, 0.13, 0.35, 2.0)
+			"rune": fx.emit(at + Vector3.UP, 12, Color("ffd36a"), 3.2, 0.12, 0.6)
+			"chest_open":
+				fx.emit(at + Vector3.UP * 0.4, 46, Ui.GOLD, 5.0, 0.16, 0.9)
+				_say(e[3] + "!")
+			"chest_crash": fx.emit(at, 30, Color("9a6a3a"), 4.5, 0.2, 0.7); _shake = 0.35
+			"boss":
+				boss_box.visible = true
+				_say(e[3], 2.4)
+			"boss_hit": fx.emit(at + Vector3.UP * randf_range(0.6, 2.2), 1, Color("ffe6a0"), 2.0, 0.12, 0.25)
+			"blast":
+				_shake = 0.45
+				if e[3] == 0: fx.emit(at, 50, Ui.VIOLET, 5.5, 0.18, 0.7)
+				else:
+					for k in 9: fx.emit(Vector3(e[1], 0.2, -k * 1.8 + 1.0), 6, Color("c79aff"), 4.0, 0.2, 0.6)
+			"boss_dead": fx.emit(at + Vector3.UP * 2.0, 120, Color("e6d4ff"), 7.0, 0.24, 1.3); _shake = 0.6
+	sim.events.clear()
+
+func _blob(n: int, x: float, z: float, s: float) -> int:
+	if n >= BLOBS: return n
+	var o := n * 12
+	_blob_buf[o] = s; _blob_buf[o + 3] = x
+	_blob_buf[o + 5] = 1.0; _blob_buf[o + 7] = 0.07
+	_blob_buf[o + 10] = s * 0.8; _blob_buf[o + 11] = z
+	return n + 1
+
+func _draw_world(a: float, dt: float) -> void:
+	var s := sim
+	var scroll := BattleSim.SCROLL if s.state == BattleSim.State.RUN else 0.0
+	var off := (a - 1.0) * BattleSim.DT * scroll     ## Versatz zwischen zwei Takten
+	stage.scroll_to(s.travelled + off)
+	var nb := 0
+	# Trupp
+	var px := lerpf(s.psx, s.sx, a)
+	_lean = lerpf(_lean, clampf((s.sx - s.psx) * 3.0, -0.6, 0.6), minf(1.0, dt * 10.0))
+	var n := s.slot_x.size()
+	var old := member_x.size()
+	if old != n:
+		member_x.resize(n); member_z.resize(n)
+		for k in range(old, n): member_x[k] = s.slot_x[k] * 2.0; member_z[k] = s.slot_z[k] + 1.4
+	var ease_k := minf(1.0, dt * 7.0)
+	for h in heroes: h.begin()
+	var won := s.state == BattleSim.State.WON
+	for k in n:
+		member_x[k] = lerpf(member_x[k], s.slot_x[k], ease_k)
+		member_z[k] = lerpf(member_z[k], s.slot_z[k], ease_k)
+		var h := heroes[s.slot_cls[k]]
+		var anim: Vector2i = h.anims["cheer" if won else "run"]
+		var x := px + member_x[k]
+		h.add(x, 0.0, member_z[k], anim, float(k * 5 % 13), 0.0, 1.0 if won else -1.0)
+		nb = _blob(nb, x, member_z[k], 0.95)
+	# Rekruten am Feuer
+	for r in s.recruits:
+		var z: float = r.z + off
+		var h := heroes[r.cls]
+		for k in r.n:
+			var x: float = r.x + (0.0 if r.n == 1 else (k - 0.5) * 0.8)
+			h.add(x, 0.0, z, h.anims["cheer"], x * 3.0)
+			nb = _blob(nb, x, z, 0.95)
+		if not camps.has(r.id): camps[r.id] = _make_camp(r)
+		camps[r.id].position = Vector3(r.x, 0, z)
+	_prune(camps, s.recruits)
+	for h in heroes: h.finish()
+	# Gegner
+	for f in foes: f.begin()
+	var w0: Vector2i = foes[0].anims.walk
+	var w1: Vector2i = foes[1].anims.walk
+	var w2: Vector2i = foes[2].anims.run
+	for i in s.en:
+		var x := lerpf(s.epx[i], s.ex[i], a)
+		var z := lerpf(s.epz[i], s.ez[i], a)
+		var ty := s.ety[i]
+		foes[ty].add(x, 0.0, z, w0 if ty == 0 else (w1 if ty == 1 else w2), (s.eoff[i] + 1.0) * 12.0, s.eflash[i])
+		if z > -34.0: nb = _blob(nb, x, z, 1.3 if ty == 1 else 0.9)
+	for i in range(dying.size() - 1, -1, -1):
+		var d: Array = dying[i]
+		d[3] += dt
+		d[1] += scroll * dt
+		if d[3] > 0.6: dying.remove_at(i)
+		else: foes[d[2]].add(d[0], -maxf(0.0, d[3] - 0.42) * 2.0, d[1], foes[d[2]].anims.death, d[3] * 26.0, maxf(0.0, 0.7 - d[3] * 5.0), 1.0, 1.0, true)
+	for f in foes: f.finish()
+	# Boss
+	boss_view.begin()
+	if not s.boss.is_empty():
+		var b := s.boss
+		var bx := lerpf(b.px, b.x, a); var bz := lerpf(b.pz, b.z, a)
+		if b.anim == "death":
+			boss_view.add(bx, 0.0, bz, boss_view.anims.death, s.end_time * 12.0, 0.0, 1.0, 1.0, true)
+		elif b.anim == "walk":
+			boss_view.add(bx, 0.0, bz, boss_view.anims.walk, 0.0, b.flash * 0.5)
+		else:
+			boss_view.add(bx, 0.0, bz, boss_view.anims[b.anim], b.anim_t * 15.0, b.flash * 0.5, 1.0, 1.0, true)
+		nb = _blob(nb, bx, bz, 3.6)
+		boss_bar.value = clampf(b.hp / b.max, 0.0, 1.0)
+	boss_view.finish()
+	# Truhen, Mauern, Warnflächen
+	for c in s.chests:
+		if not chest_nodes.has(c.id): chest_nodes[c.id] = _make_chest()
+		var node: Node3D = chest_nodes[c.id]
+		node.position = Vector3(c.x, 0, c.z + off)
+		node.scale = Vector3.ONE * (1.0 + 0.07 * c.flash)
+		var left := ceili(c.hp / c.max * 5.0)
+		for k in 5: node.get_child(k + 1).visible = k < left
+		node.get_child(6).rotation.y += dt
+		nb = _blob(nb, c.x, c.z + off, 3.0)
+	_prune(chest_nodes, s.chests)
+	for w in s.walls:
+		if not wall_nodes.has(w.id): wall_nodes[w.id] = _make_wall(w)
+		wall_nodes[w.id].position.z = w.z + off
+	_prune(wall_nodes, s.walls)
+	for h in s.hazards:
+		if not hazard_nodes.has(h.id): hazard_nodes[h.id] = _make_hazard(h)
+		(hazard_nodes[h.id].material_override as ShaderMaterial).set_shader_parameter("fill", 1.0 - h.t / h.max)
+	_prune(hazard_nodes, s.hazards)
+	_draw_bolts(a)
+	_draw_coins(off)
+	if nb > 0: blobs.multimesh.buffer = _blob_buf
+	blobs.multimesh.visible_instance_count = nb
+	fx.advance(dt, scroll)
+	# Kamera folgt leicht und zittert bei Treffern
+	_shake = maxf(0.0, _shake - dt * 1.2)
+	var back := clampf(s.radius * 0.35, 0.0, 1.2)
+	cam.position = Vector3(px * 0.35 + randf_range(-1, 1) * _shake * 0.4, 10.2 + back, 10.6 + back) + Vector3.UP * randf_range(-1, 1) * _shake * 0.3
+	cam.rotation = Vector3(deg_to_rad(-35.0), 0, -_lean * 0.03)
+	# Anzeigen
+	bar.value = s.progress()
+	lbl_coin.text = str(int(s.coins))
+	for c in 3:
+		lbl_count[c].visible = s.count[c] > 0
+		lbl_count[c].text = "%s %d" % [Ui.CLS_NAME[c], s.count[c]]
+	_msg_t -= dt
+	lbl_msg.modulate.a = clampf(_msg_t * 3.0, 0.0, 1.0)
+	if lbl_fps.visible: lbl_fps.text = "%d FPS  %d Gegner" % [Engine.get_frames_per_second(), s.en]
+
+## Entfernt Nodes, deren Eintrag in der Logik verschwunden ist.
+func _prune(nodes: Dictionary, alive: Array) -> void:
+	if nodes.size() == alive.size(): return
+	for k in nodes.keys():
+		var found := false
+		for x in alive:
+			if x.id == k: found = true; break
+		if not found:
+			nodes[k].queue_free()
+			nodes.erase(k)
+
+func _draw_bolts(a: float) -> void:
+	var s := sim
+	for i in s.bn:
+		var z := lerpf(s.bpz[i], s.bz[i], a)
+		var k := s.bkind[i]
+		var o := i * 16
+		var w := 0.09 if k == 0 else (0.2 if k == 1 else 0.3)
+		var l := 0.95 if k == 0 else (0.42 if k == 1 else 0.3)
+		_bolt_buf[o] = w; _bolt_buf[o + 3] = s.bx[i]
+		_bolt_buf[o + 5] = w if k != 1 else 0.06; _bolt_buf[o + 7] = 0.62
+		_bolt_buf[o + 10] = l; _bolt_buf[o + 11] = z
+		var c: Color = Color("c8ff8a") if k == 0 else (Color("ffd67a") if k == 1 else Color("7fe6ff"))
+		if s.weapon >= 3 and k == 0: c = Color("ffb347")
+		_bolt_buf[o + 12] = c.r; _bolt_buf[o + 13] = c.g; _bolt_buf[o + 14] = c.b; _bolt_buf[o + 15] = 1.0
+	if s.bn > 0: bolts.multimesh.buffer = _bolt_buf
+	bolts.multimesh.visible_instance_count = s.bn
+
+func _draw_coins(off: float) -> void:
+	var n := mini(sim.pickups.size(), COINS)
+	var t := Time.get_ticks_msec() * 0.004
+	for i in n:
+		var c: Dictionary = sim.pickups[i]
+		var o := i * 12
+		# Münze steht aufrecht und dreht sich
+		var ca := cos(t + i) * 2.0
+		var sa := sin(t + i) * 2.0
+		_coin_buf[o] = ca; _coin_buf[o + 1] = sa; _coin_buf[o + 2] = 0.0; _coin_buf[o + 3] = c.x
+		_coin_buf[o + 4] = 0.0; _coin_buf[o + 5] = 0.0; _coin_buf[o + 6] = 2.0; _coin_buf[o + 7] = 0.5
+		_coin_buf[o + 8] = sa; _coin_buf[o + 9] = -ca; _coin_buf[o + 10] = 0.0; _coin_buf[o + 11] = c.z + off
+	if n > 0: coins.multimesh.buffer = _coin_buf
+	coins.multimesh.visible_instance_count = n
+
+func _part(parent: Node3D, id: String, at: Vector3, s := 1.0, rot := 0.0) -> MeshInstance3D:
+	var m := Stage._mi(Stage.prop(id), _dungeon)
+	m.transform = Stage._t(at.x, at.y, at.z, rot, s)
+	parent.add_child(m)
+	return m
+
+func _make_camp(r: Dictionary) -> Node3D:
+	var n := Node3D.new()
+	add_child(n)
+	var side := signf(r.x) if r.x != 0.0 else 1.0
+	_part(n, "d_trunk_medium_A", Vector3(-side * 0.95, 0, 0.25), 0.42, 0.6)
+	var f := Stage.flame(0.95)
+	f.position = Vector3(-side * 0.95, 0.12, 0.25)
+	n.add_child(f)
+	_part(n, "d_banner_shield_yellow", Vector3(side * 0.95, -0.3, -0.3), 0.55)
+	var l := Label3D.new()
+	l.text = "+%d" % r.n
+	l.font = preload("res://assets/fonts/lilita_one_regular.ttf")
+	l.font_size = 110; l.outline_size = 30
+	l.pixel_size = 0.0085
+	l.modulate = Ui.CLS_COL[r.cls]; l.outline_modulate = Ui.NIGHT
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.position = Vector3(0, 1.95, 0)
+	n.add_child(l)
+	return n
+
+func _make_chest() -> Node3D:
+	var n := Node3D.new()
+	add_child(n)
+	_part(n, "d_chest_gold", Vector3.ZERO, 1.25)
+	# Fünf Runensiegel im Bogen über der Truhe
+	for k in 5:
+		var m := MeshInstance3D.new()
+		var pr := PrismMesh.new(); pr.size = Vector3(0.34, 0.42, 0.12)
+		m.mesh = pr
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color("ffd36a").lerp(Ui.VIOLET, k / 4.0)
+		m.material_override = mat
+		var w := (k - 2) * 0.42
+		m.position = Vector3(sin(w) * 1.5, 1.35 + cos(w) * 1.05, 0.3)
+		m.rotation.z = -w
+		n.add_child(m)
+	n.add_child(Node3D.new())
+	return n
+
+func _make_wall(w: Dictionary) -> Node3D:
+	var n := Node3D.new()
+	add_child(n)
+	if w.x0 > -4.9 and w.x1 < 4.9:
+		var steps := int(w.len / 3.6)
+		for k in steps + 1:
+			_part(n, "d_wall" if k % 2 == 0 else "d_wall_cracked", Vector3(0, -2.2, -1.8 - k * (w.len - 3.6) / maxf(1, steps)), 0.92, PI / 2)
+		_part(n, "d_pillar", Vector3(0, -1.6, -0.3), 0.8)
+	else:
+		var side: float = -1.0 if w.x0 < -4.9 else 1.0
+		var inner: float = w.x1 if side < 0 else w.x0
+		for z in [-0.6, -w.len + 0.6]:
+			_part(n, "d_wall_broken", Vector3(inner + side * 1.9, -1.9, z), 0.95)
+		_part(n, "d_pillar", Vector3(inner + side * 0.5, -1.5, -w.len / 2), 0.85)
+		_part(n, "d_crates_stacked", Vector3(inner + side * 2.4, 0, -w.len / 2), 0.8)
+	return n
+
+func _make_hazard(h: Dictionary) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(h.r * 2, h.r * 2) if h.kind == 0 else Vector2(h.r * 2, 26)
+	m.mesh = pm
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/hazard.gdshader")
+	mat.set_shader_parameter("lane", h.kind == 1)
+	m.material_override = mat
+	m.position = Vector3(h.x, 0.12, 0.0 if h.kind == 0 else -7.0)
+	add_child(m)
+	return m

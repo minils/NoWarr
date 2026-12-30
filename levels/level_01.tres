@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="LevelData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/level_data.gd" id="1_xsp1e"]
+
+[resource]
+script = ExtResource("1_xsp1e")
+title = "Friedhofstor"
+level_seed = 100
+slots = 13
+horde = 11
+horde_growth = 1.2
+recruits = 1.5
+boss_name = "Torwächter Morn"
+boss_hp = 700.0

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="LevelData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/level_data.gd" id="1_kjwko"]
+
+[resource]
+script = ExtResource("1_kjwko")
+title = "Halle der Knochen"
+theme = 2
+level_seed = 219
+slots = 20
+horde = 30
+horde_growth = 2.1
+enemy_hp = 1.7
+brutes = 0.06
+runners = 0.12
+recruits = 1.6
+chests = 3
+dividers = 2
+narrows = 2
+boss_name = "Knochenfürst Brakk"
+boss_hp = 8000.0
+reward = 180

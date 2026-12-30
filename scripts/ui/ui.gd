@@ -1,0 +1,94 @@
+class_name Ui
+## Gemeinsamer Stil der Oberfläche: Nachtblau, Pergament, Gold.
+
+const NIGHT := Color("1b1730")
+const GOLD := Color("f2b84b")
+const PAPER := Color("f3e6c8")
+const MOSS := Color("5f9e4f")
+const VIOLET := Color("b65cff")
+const DIM := Color("8c84a8")
+const CLS_COL := [Color("8fd16a"), Color("f2b84b"), Color("7fd8ff")]
+const CLS_NAME := ["Schützin", "Ritter", "Magier"]
+
+static func theme() -> Theme:
+	var t := Theme.new()
+	t.default_font = preload("res://assets/fonts/lilita_one_regular.ttf")
+	t.default_font_size = 30
+	t.set_color("font_color", "Label", PAPER)
+	t.set_color("font_outline_color", "Label", NIGHT)
+	t.set_constant("outline_size", "Label", 8)
+	for s in [["normal", GOLD, 0], ["hover", GOLD.lightened(0.1), 0], ["pressed", GOLD.darkened(0.15), 4], ["disabled", Color("4a4462"), 0]]:
+		t.set_stylebox(s[0], "Button", box(s[1], 18, Color("8a5a1c") if s[0] != "disabled" else Color("2f2a45"), s[2]))
+	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: t.set_color(c, "Button", NIGHT)
+	t.set_color("font_disabled_color", "Button", DIM)
+	t.set_stylebox("panel", "PanelContainer", panel_box())
+	return t
+
+static func box(col: Color, radius: int, edge: Color, push := 0) -> StyleBoxFlat:
+	var b := StyleBoxFlat.new()
+	b.bg_color = col
+	b.set_corner_radius_all(radius)
+	b.border_color = edge
+	b.border_width_bottom = 7 - push
+	b.content_margin_left = 24; b.content_margin_right = 24
+	b.content_margin_top = 14 + push; b.content_margin_bottom = 18 - push
+	return b
+
+static func panel_box() -> StyleBoxFlat:
+	var b := StyleBoxFlat.new()
+	b.bg_color = Color(NIGHT, 0.95)
+	b.set_corner_radius_all(26)
+	b.set_border_width_all(4)
+	b.border_color = GOLD
+	b.set_content_margin_all(34)
+	return b
+
+static func label(text: String, size := 30, col := PAPER, center := false) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if center: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return l
+
+static func button(text: String, action: Callable, size := 34) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.add_theme_font_size_override("font_size", size)
+	b.pressed.connect(func():
+		Audio.play("click")
+		action.call())
+	return b
+
+static func root(layer: CanvasLayer) -> Control:
+	var c := Control.new()
+	c.theme = theme()
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(c)
+	return c
+
+## Mittig stehendes Fenster mit abgedunkeltem Hintergrund. Gibt [Hülle, Inhalt] zurück.
+static func modal(parent: Control, width := 580.0) -> Array:
+	var shade := ColorRect.new()
+	shade.color = Color(0.03, 0.02, 0.08, 0.72)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	parent.add_child(shade)
+	var cc := CenterContainer.new()
+	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.add_child(cc)
+	var p := PanelContainer.new()
+	p.custom_minimum_size.x = width
+	cc.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 20)
+	p.add_child(v)
+	return [shade, v]
+
+## Oberer Rand unter Kamera-Aussparung und Statusleiste, in UI-Einheiten
+static func safe_top(node: Node) -> float:
+	var win := DisplayServer.window_get_size()
+	if win.y <= 0 or not OS.has_feature("mobile"): return 24.0
+	return 24.0 + DisplayServer.get_display_safe_area().position.y * node.get_viewport().get_visible_rect().size.y / win.y
