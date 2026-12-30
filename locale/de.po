@@ -88,9 +88,6 @@ msgstr "Sieg!"
 msgid "Fallen"
 msgstr "Gefallen"
 
-msgid "%s is defeated."
-msgstr "%s ist besiegt."
-
 msgid "%d%% of the way completed"
 msgstr "%d %% der Strecke geschafft"
 
@@ -196,20 +193,8 @@ msgstr "Frostpass"
 msgid "Hall of Ice"
 msgstr "Halle aus Eis"
 
-msgid "Shoot the cages open"
-msgstr "Schieß die Käfige auf"
-
 msgid "Charge the rune stones"
 msgstr "Lade die Runensteine auf"
-
-msgid "Pumpkins blow up the horde"
-msgstr "Kürbisse sprengen die Horde"
-
-msgid "Shoot down the fences"
-msgstr "Schieß die Zäune nieder"
-
-msgid "The bell throws the horde back"
-msgstr "Die Glocke wirft die Horde zurück"
 
 msgid "Close the portals quickly"
 msgstr "Schließ schnell die Portale"
@@ -234,12 +219,6 @@ msgstr "Die große Horde!"
 
 msgid "The great horde"
 msgstr "Die große Horde"
-
-msgid "The great horde is defeated."
-msgstr "Die große Horde ist besiegt."
-
-msgid "Storm after storm"
-msgstr "Sturm auf Sturm"
 
 msgid "Keep your squad together"
 msgstr "Halte deinen Trupp zusammen"
@@ -342,3 +321,21 @@ msgstr "Alle Level freischalten"
 
 msgid "Reinforcements!"
 msgstr "Verstärkung!"
+
+msgid "Split shot"
+msgstr "Streuschuss"
+
+msgid "Fire bolts"
+msgstr "Feuerbolzen"
+
+msgid "Heavy bolts"
+msgstr "Schwere Bolzen"
+
+msgid "Storm of bolts"
+msgstr "Bolzensturm"
+
+msgid "Shoot the prison wagons open"
+msgstr "Schieß die Gefängniswagen auf"
+
+msgid "A storm is coming!"
+msgstr "Ein Sturm zieht auf!"

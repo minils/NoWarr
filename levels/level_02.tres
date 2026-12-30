@@ -1,16 +1,17 @@
 [gd_resource type="Resource" script_class="LevelData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/level_data.gd" id="1_6exii"]
+[ext_resource type="Script" path="res://scripts/data/levels/march.gd" id="1_mv4m2"]
+[ext_resource type="Script" path="res://scripts/data/level_data.gd" id="2_biwnt"]
 
 [resource]
-script = ExtResource("1_6exii")
+script = ExtResource("2_biwnt")
 title = "Silent Graves"
 hint = "Charge the rune stones"
 level_seed = 117
-track = PackedStringArray("cage", "open", "cage", "rune", "cage", "chest", "cage", "fork", "open", "swarm", "cage", "rune", "cage", "fork", "chest", "swarm", "cage", "open", "cage", "rune", "cage", "fork", "cage", "chest", "cage", "swarm", "open", "rune", "cage", "fork", "cage", "swarm", "chest", "rune", "cage", "open", "cage", "open", "cage")
-horde = 19
-finale = 175
-runners = 0.04
-captives = 1.0
-grace = 72.0
+builder = ExtResource("1_mv4m2")
+specials = PackedStringArray("rune", "fork", "pen", "rune", "narrow")
+strength = 15.96
+brutes = 0.01
+runners = 0.03
+grace = 200.0
 reward = 75

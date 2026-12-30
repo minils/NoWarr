@@ -1,58 +1,42 @@
 extends SceneTree
 ## Writes levels/level_XX.tres. The files can be adjusted further in the editor afterwards.
-## Levels in MADE are built by hand in scripts/data/levels, the others still follow the formula in _track().
-## Every place covers two levels and every level brings something new. Only the last level has a boss.
-## Columns: title, theme, sections, what is special here, horde, finale, HP, heavy, fast, captives, reward, hint
+## What happens on the track is built by the scripts in scripts/data/levels. Levels in MADE have a rule and a script of their own,
+## the others share march.gd and differ in their specials. Every place covers two levels. Only the last level has a boss.
+## Columns: title, theme, specials, length, heavy, fast, reward, hint
 const T := [
-	["Graveyard Gate", 0, 36, "rune", 16, 150, 1.0, 0.0, 0.03, 1.0, 60, "Shoot the cages open"],
-	["Silent Graves", 0, 39, "rune fork swarm", 19, 175, 1.0, 0.0, 0.04, 1.0, 75, "Charge the rune stones"],
-	["Pumpkin Field", 3, 42, "pumpkin rune pumpkin swarm", 22, 200, 1.1, 0.01, 0.05, 1.0, 90, "Pumpkins blow up the horde"],
-	["Harvest Road", 3, 44, "fence pumpkin fence narrow rune", 24, 225, 1.2, 0.02, 0.05, 1.0, 100, "Shoot down the fences"],
-	["Court of Banners", 1, 46, "bell fence rune bell fork swarm", 27, 250, 1.3, 0.02, 0.06, 1.05, 115, "The bell throws the horde back"],
-	["Raven Tower", 1, 48, "portal fence bell portal rune narrow", 29, 275, 1.4, 0.03, 0.07, 1.05, 135, "Close the portals quickly"],
-	["Frost Pass", 4, 50, "crystal rune crystal pumpkin swarm", 32, 300, 1.25, 0.02, 0.05, 1.05, 160, "Shoot through the crystals"],
-	["Hall of Ice", 4, 52, "crystal portal fence bell swarm rune", 34, 320, 1.6, 0.04, 0.09, 1.1, 185, "Storm after storm"],
-	["Sunken Crypt", 2, 54, "altar rune portal altar crystal fence", 36, 345, 1.7, 0.04, 0.10, 1.1, 215, "Two altars, but only one gift"],
-	["Throne of Silence", 2, 58, "altar pumpkin fence bell portal crystal rune swarm narrow", 38, 370, 1.8, 0.05, 0.10, 1.1, 350, "Everything you have learned"],
+	["Graveyard Gate", 0, "rune pen", 720, 0.0, 0.02, 60, "Shoot the prison wagons open"],
+	["Silent Graves", 0, "rune fork pen rune narrow", 800, 0.01, 0.03, 75, "Charge the rune stones"],
+	["Pumpkin Field", 3, "", 840, 0.01, 0.0, 90, "Shoot the pumpkins, not the horde"],
+	["Harvest Road", 3, "", 770, 0.02, 0.0, 100, "Protect the harvest wagon"],
+	["Court of Banners", 1, "", 180, 0.02, 0.02, 115, "Let nobody reach the banners"],
+	["Raven Tower", 1, "portal bell portal pen narrow portal", 860, 0.03, 0.05, 135, "Close the portals quickly"],
+	["Frost Pass", 4, "", 806, 0.02, 0.03, 160, "Run from the avalanche"],
+	["Hall of Ice", 4, "crystal portal crystal bell crystal rune", 900, 0.03, 0.06, 185, "Shoot through the crystals"],
+	["Sunken Crypt", 2, "altar rune altar portal altar crystal", 920, 0.04, 0.06, 215, "Two altars, but only one gift"],
+	["Throne of Silence", 2, "pen rune bell altar pumpkin portal crystal", 940, 0.04, 0.06, 350, "Everything you have learned"],
 ]
 
-## Hand-made levels by number: builder, rule, length, range of the squad, score for the second and third star, goal, hint
+## Levels with their own rule: script, rule, score for the second and third star, goal
 const MADE := {
-	3: ["pumpkin_field", LevelData.Rule.CHAIN, 490.0, 23.0, Vector2(0.59, 0.79), "Let the pumpkins do the work", "Shoot the pumpkins, not the horde"],
-	4: ["harvest_road", LevelData.Rule.ESCORT, 462.0, 29.0, Vector2(0.59, 0.95), "Bring the cargo home", "Protect the harvest wagon"],
-	5: ["court_of_banners", LevelData.Rule.SIEGE, 150.0, 29.0, Vector2(0.59, 1.0), "Keep the banners flying", "Let nobody reach the banners"],
-	7: ["frost_pass", LevelData.Rule.FLIGHT, 522.0, 25.0, Vector2(0.59, 0.95), "Stay ahead of the avalanche", "Run from the avalanche"],
+	3: ["pumpkin_field", LevelData.Rule.CHAIN, Vector2(0.5, 0.62), "Let the pumpkins do the work"],
+	4: ["harvest_road", LevelData.Rule.ESCORT, Vector2(0.6, 0.95), "Bring the cargo home"],
+	5: ["court_of_banners", LevelData.Rule.SIEGE, Vector2(0.59, 1.0), "Keep the banners flying"],
+	7: ["frost_pass", LevelData.Rule.FLIGHT, Vector2(0.59, 0.95), "Stay ahead of the avalanche"],
 }
-
-## A calm start, then special sections between cages, with a chest and a campfire every now and then
-func _track(count: int, special: PackedStringArray) -> PackedStringArray:
-	var out := PackedStringArray(["cage", "open", "cage"])
-	var k := 0
-	while out.size() < count - 2:
-		var i := out.size()
-		if i % 9 == 5: out.append("chest")
-		elif i % 9 == 8: out.append("open")
-		elif i % 2 == 1:
-			out.append(special[k % special.size()])
-			k += 1
-		else: out.append("cage")
-	out.append_array(["open", "cage"])
-	return out
 
 func _initialize() -> void:
 	for i in T.size():
 		var r: Array = T[i]
 		var l := LevelData.new()
-		l.title = r[0]; l.theme = r[1]; l.level_seed = 100 + i * 17; l.track = _track(r[2], r[3].split(" ")); l.horde = r[4]; l.finale = r[5]
-		l.enemy_hp = r[6]; l.brutes = r[7]; l.runners = r[8]; l.captives = r[9]; l.reward = r[10]; l.hint = r[11]
-		l.grace = LevelData.FIRST + 2 * LevelData.SLOT
-		if MADE.has(i + 1):
-			var m: Array = MADE[i + 1]
-			l.builder = load("res://scripts/data/levels/%s.gd" % m[0]); l.rule = m[1]; l.distance = m[2]; l.reach = m[3]; l.star_at = m[4]; l.goal = m[5]; l.hint = m[6]
-			l.track = []
-			l.grace = 150.0 if i != 4 else 60.0
-		if i == T.size() - 1:
-			l.boss_name = "The Nameless King"; l.boss_hp = 4000; l.boss_calm = 1.3
+		l.title = r[0]; l.theme = r[1]; l.level_seed = 100 + i * 17; l.specials = r[2].split(" ", false); l.distance = r[3]
+		l.brutes = r[4]; l.runners = r[5]; l.reward = r[6]; l.hint = r[7]
+		l.grace = 200.0
+		# Players buy upgrades on the way, so later levels expect more
+		l.strength = 14.0 * (1.0 + 0.14 * i)
+		var m: Array = MADE.get(i + 1, ["march"])
+		l.builder = load("res://scripts/data/levels/%s.gd" % m[0])
+		if m.size() > 1: l.rule = m[1]; l.star_at = m[2]; l.goal = m[3]
+		if i == T.size() - 1: l.boss_name = "The Nameless King"; l.boss_hp = l.might(l.distance) * 14.0; l.boss_calm = 1.3
 		ResourceSaver.save(l, "res://levels/level_%02d.tres" % (i + 1))
 	print("Levels written: ", T.size())
 	quit()

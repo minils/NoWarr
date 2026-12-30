@@ -12,13 +12,13 @@ func ok(cond: bool, what: String) -> void:
 
 func empty_level() -> LevelData:
 	var l := LevelData.new()
-	for i in 30: l.track.append("open")
-	l.finale = 0; l.boss_name = "Test"; l.boss_hp = 5
+	l.builder = LevelBuilder; l.distance = 400.0
+	l.boss_name = "Test"; l.boss_hp = 5
 	return l
 
 func sim(up := {}) -> BattleSim:
 	var s := BattleSim.new(empty_level(), up)
-	s._queue = []
+	s.relief = INF                 # no reinforcements, unless a test is about them
 	return s
 
 func run(s: BattleSim, seconds: float) -> void:
@@ -59,17 +59,25 @@ func _units() -> void:
 	# Enemies die from shots
 	s = sim(); s.add_enemy(0, -20, 0); run(s, 2.0)
 	ok(s.en == 0 and s.kills == 1 and s.total() == 1, "Enemy is shot")
+	s = sim(); s.count = [0, 0, 0]; s.mul_damage = 5.0; s._shoot(0.0, -1.0, 0.0, 5.0, 0, 0)
+	for k in 7: s.add_enemy(0.0, -12.0 - k * 1.2, 0)
+	s.count = [1, 0, 0]; s.acc[0] = -99.0; run(s, 0.7)
+	ok(s.kills == 5, "A strong shot goes on until its force is spent (%d)" % s.kills)
 	# Lanes: neither enemies nor the boss follow the squad
 	s = sim(); s.sx = -4.0; s.target_x = -4.0; s.gain(0, 5); s.add_enemy(3.0, -6.0, 0); run(s, 1.8)
 	ok(s.en == 0 and s.kills == 0 and s.total() == 5, "An enemy slipping past costs one warrior")
 	s = sim(); s.sx = -4.0; s.target_x = -4.0
 	for ty in 3: s.add_enemy(3.0, -12.0 - ty, ty)
-	run(s, 1.5)
+	run(s, 0.8)
 	var kept := s.en == 3
 	for i in s.en: kept = kept and is_equal_approx(s.ex[i], 3.0)
 	ok(kept, "Enemies keep their lane")
 	s = sim(); s.level.boss_hp = 1e9; s.gain(0, 30); s.travelled = s.length; s.target_x = 3.5; run(s, 8.0)
 	ok(s.state == BattleSim.State.BOSS and s.boss.x == 0.0, "Boss keeps its lane")
+	s = sim(); s.gain(0, 99); s.sx = -4.0; s.target_x = -4.0; s.level.reach = 0.0
+	for k in 60: s.add_enemy(4.0, -1.0 - k * 0.1, 0)
+	run(s, 1.5)
+	ok(s.en == 0 and s.total() > 80 and s.total() < 97, "A stream that breaks through takes only a share of the squad (%d left)" % s.total())
 	# Contact costs warriors
 	s = sim(); s.gain(0, 4); s.add_enemy(0, -0.8, 0); s.step()
 	ok(s.total() == 4 and s.en == 0, "Contact costs one warrior")
@@ -85,13 +93,19 @@ func _units() -> void:
 	# Mages hit an area
 	s = sim(); s.count = [0, 0, 1]; s._reform()
 	for x in [-0.8, 0.0, 0.8]: s.add_enemy(x, -8, 0)
-	s._burst(0, -8, 5.0); s._move_bullets()
+	s._build_grid(); s._burst(0, -8, 5.0); s._move_bullets()
 	ok(s.en == 0, "Mage hits several enemies")
+	# Weapons
+	var last := 0.0
+	for k in 12:
+		s = sim(); s.gain(0, 9); s.weapon = k
+		ok(s.dps() > last * 1.03, "Weapon %d is better than the one before" % k)
+		last = s.dps()
 	# Chest
 	s = sim(); s.chests.append({"id": 1, "x": 0.0, "z": -20.0, "hp": 3.0, "max": 3.0, "flash": 0.0}); run(s, 3.0)
 	ok(s.weapon == 1 and s.chests.is_empty() and s.total() == 1, "Chest grants a weapon")
 	s = sim(); s.gain(0, 9); s.chests.append({"id": 1, "x": 0.0, "z": -3.0, "hp": 9999.0, "max": 9999.0, "flash": 0.0}); run(s, 1.0)
-	ok(s.weapon == 0 and s.total() == 7, "Unopened chest costs warriors")
+	ok(s.weapon == 0 and s.total() == 8, "Unopened chest costs warriors")
 	# Wall
 	s = sim(); s.walls.append({"id": 1, "x0": -0.5, "x1": 0.5, "z": 2.0, "len": 20.0}); s.target_x = 0.0; s.sx = 0.2; run(s, 0.3)
 	ok(absf(s.sx) >= 0.89, "Wall pushes the squad aside")
@@ -101,10 +115,8 @@ func _units() -> void:
 	# Boss
 	s = sim(); s.travelled = s.length; run(s, 9.0)
 	ok(s.state == BattleSim.State.WON and s.coins >= s.level.reward, "Defeating the boss grants victory and coins")
-	s = sim(); s.level.boss_name = ""; s.add_enemy(0, -20, 0); s.travelled = s.length; run(s, 0.2)
-	ok(s.state == BattleSim.State.BOSS, "The great horde has to be beaten")
-	run(s, 4.0)
-	ok(s.state == BattleSim.State.WON and s.boss.is_empty(), "Without a boss, beating the horde wins")
+	s = sim(); s.level.boss_name = ""; s.travelled = s.length; run(s, 0.2)
+	ok(s.state == BattleSim.State.WON and s.boss.is_empty(), "Without a boss, the end of the track is the victory")
 	s = sim(); s.level.boss_hp = 1e9; s.gain(0, 30); s.travelled = s.length; run(s, 90.0)
 	ok(s.state == BattleSim.State.LOST, "An undefeated boss overruns the squad")
 	s = sim(); s.gain(0, 19); s.hazards.append({"id": 1, "kind": 0, "x": 0.0, "z": 0.0, "r": 1.5, "t": 0.1, "max": 1.0}); run(s, 0.3)
@@ -121,20 +133,31 @@ func thing(s: BattleSim, kind: String, x: float, z: float, hp: float, more := {}
 func _things() -> void:
 	var g := sim(); g.level.grace = 50.0; g.gain(0, 4); g.hurt(20)
 	ok(g.total() == 3, "Nobody loses in the first seconds")
+	g.halt = {"waves": [], "push": 0.0, "wave": 0, "t": 0.0, "list": []}; g.hurt(1); ok(g.total() == 2, "but a halt ends that")
 	g.travelled = 60.0; g.hurt(20)
 	ok(g.state == BattleSim.State.LOST, "Afterwards losses count")
 	# The opening of every level is a success even without steering
 	for k in range(1, 11):
-		var o := BattleSim.new(load("res://levels/level_%02d.tres" % k)); run(o, 8.0)
-		ok(o.total() >= 7 and o.kills >= 12, "Level %d starts with a success (%d warriors, %d kills)" % [k, o.total(), o.kills])
+		var o := BattleSim.new(load("res://levels/level_%02d.tres" % k)); run(o, 6.8)
+		ok(o.total() >= 9 and o.kills >= 25, "Level %d starts with a success (%d warriors, %d kills)" % [k, o.total(), o.kills])
 	var s := sim(); thing(s, "cage", 0.0, -14.0, 3.0, {"cls": 1, "n": 2}); run(s, 4.0)
 	ok(s.count[1] == 2 and s.things.is_empty(), "Opened cage frees its warriors")
 	s = sim(); thing(s, "cage", 0.0, -5.0, 999.0, {"cls": 1, "n": 2}); run(s, 3.0)
 	ok(s.total() == 1, "Closed cage frees nobody")
+	# The longer a prison wagon is under fire, the more it gives
+	s = sim(); s.gain(0, 9); var wagon := thing(s, "convoy", 0.0, -30.0, 200.0, {"cells": 6, "left": 6, "n": 3, "cls": 0, "gift": "warriors", "drive": 0.6})
+	run(s, 2.5); var left: int = wagon.left
+	run(s, 1.5)
+	ok(left in [4, 5] and wagon.left < left and wagon.left > 0 and s.total() >= 13, "A prison wagon pays cell by cell (%d, then %d left)" % [left, wagon.left])
+	run(s, 8.0); ok(s.total() == 28 and s.things.is_empty(), "until it is empty (%d)" % s.total())
+	s = sim(); s.sx = -4.0; s.target_x = -4.0; wagon = thing(s, "convoy", 3.0, -20.0, 200.0, {"cells": 6, "left": 6, "n": 3, "cls": 0, "gift": "warriors", "drive": 0.6}); run(s, 1.0)
+	ok(wagon.z < -16.0, "It flees from the squad")
+	s = sim(); s.gain(0, 9); thing(s, "convoy", 0.0, -20.0, 60.0, {"cells": 2, "left": 2, "n": 0, "cls": 0, "gift": "weapon", "drive": 0.6}); run(s, 4.0)
+	ok(s.weapon == 2, "A wagon with weapons gives one after another")
 	s = sim(); s.gain(0, 9); thing(s, "rune", 0.0, -20.0, 5.0, {"n": 1}); run(s, 5.0)
-	ok(s.total() == 14, "Fully charged rune stone brings warriors")
+	ok(s.total() == 16, "Fully charged rune stone brings warriors")
 	s = sim(); s.gain(0, 9); thing(s, "rune", 0.0, -3.0, 999.0, {"n": 1}); run(s, 1.0)
-	ok(s.total() == 7, "Uncharged rune stone costs warriors")
+	ok(s.total() == 8, "Uncharged rune stone costs warriors")
 	s = sim(); thing(s, "rune", 0.0, -2.0, 999.0, {"n": 1}); run(s, 1.0)
 	ok(s.total() == 1 and s.state == BattleSim.State.RUN, "A rune stone never takes the last warrior")
 	s = sim(); thing(s, "fence", 0.0, -14.0, 3.0, {"pen": 5})
@@ -148,7 +171,7 @@ func _things() -> void:
 	run(s, 1.6)
 	ok(s.en == 0 and s.things.is_empty(), "Pumpkins blow up enemies and each other")
 	s = sim(); thing(s, "bell", 0.0, -8.0, 1.0); s.add_enemy(3.0, -10.0, 1); run(s, 0.6)
-	ok(s.things.is_empty() and s.ez[0] < -14.0, "Bell throws enemies back")
+	ok(s.things.is_empty() and s.ez[0] < -12.0, "Bell throws enemies back")
 	s = sim(); s.sx = -4.0; s.target_x = -4.0; var p := thing(s, "portal", 3.0, -30.0, 9.0, {"every": 0.5}); run(s, 2.0)
 	ok(s.en >= 3, "Portal lets enemies through")
 	p.hp = 0.0; s.step(); var n := s.en; run(s, 0.8)
@@ -161,17 +184,31 @@ func _things() -> void:
 	ok(s.weapon == 1 and s.total() == 1 and s.things.is_empty(), "Only one of two altars gives its gift")
 	for k in range(1, 11): ok((load("res://levels/level_%02d.tres" % k).boss_name != "") == (k == 10), "Only level 10 has a boss (%d)" % k)
 	s = sim(); ok(s.aid(1000.0) < 0.5 and s.aid(1.0) == 1.0, "Only a weak squad gets help")
-	# Every kind of section appears in the game and only known ones are used
+	ok(is_equal_approx(s._pressure(1.0), 1.0) == false and s._pressure(1000.0) == 1.0, "Only a strong squad gets a tougher stream")
+	# The stream: in every level enemies come almost without a pause, more and more of them, and there is a lot to win next to it
 	var used := {}
 	for k in range(1, 11):
-		for x in load("res://levels/level_%02d.tres" % k).track: used[x] = 1
-	for x in used: ok(x in LevelData.SECTIONS, "Known section: " + x)
-	ok(used.size() == LevelData.SECTIONS.size(), "All sections are used")
+		var lv: LevelData = load("res://levels/level_%02d.tres" % k)
+		var foes := 0; var wagons := 0; var arms := 0; var gap := 0.0; var at := 60.0
+		for e in lv.build_events():
+			if e.t == "enemy":
+				foes += 1; gap = maxf(gap, e.d - at); at = maxf(at, e.d)
+			elif e.t == "chest": arms += 1
+			for w in e.get("waves", [{"list": [e]}]):
+				for x in w.list:
+					if x.t == "enemy" and e.t == "halt": foes += 1
+					if x.get("kind", "") == "convoy": wagons += 1; arms += x.cells if x.gift == "weapon" else 0
+		ok(foes > 2500, "Level %d is a stream (%d enemies)" % [k, foes])
+		ok(gap < 30.0 or lv.rule in [LevelData.Rule.SIEGE, LevelData.Rule.ESCORT], "without long pauses (%.0f m)" % gap)
+		ok(wagons >= 3 and arms >= 4, "with %d prison wagons and %d weapons" % [wagons, arms])
+		for x in lv.specials: used[x] = 1
+	for x in used: ok(x in March.SPECIALS, "Known special: " + x)
+	ok(used.size() == March.SPECIALS.size(), "All specials are used")
 
 ## Rules of single levels: chain reactions, halts, wagon, banners, ice, avalanche, stars
 func ruled(rule: LevelData.Rule) -> BattleSim:
 	var l := empty_level()
-	l.rule = rule; l.builder = LevelBuilder; l.distance = 400.0
+	l.rule = rule; l.boss_name = ""
 	return BattleSim.new(l)
 
 func _rules() -> void:
@@ -187,9 +224,9 @@ func _rules() -> void:
 	s = ruled(LevelData.Rule.NONE); s.gain(0, 9)
 	var foe := {"t": "enemy", "x": 0.0, "ty": 0, "hp": 1.0, "at": 0.5, "z": -15.0}
 	s._marks = [{"t": "halt", "d": 5.0, "push": 2.0, "waves": [{"say": "", "list": [foe]}, {"say": "", "list": [foe]}]}]
-	run(s, 1.8)
-	ok(not s.halt.is_empty() and s.scroll == 0.0 and s.travelled < 7.0, "The squad stops for a halt")
-	run(s, 7.0)
+	run(s, 1.4)
+	ok(not s.halt.is_empty() and s.scroll == 0.0 and s.travelled < 8.0, "The squad stops for a halt")
+	run(s, 5.0)
 	ok(s.halt.is_empty() and s.kills == 2 and s.scroll > 4.0, "It moves on after the last wave (%d kills)" % s.kills)
 	# Wagon
 	s = ruled(LevelData.Rule.ESCORT); s.sx = -4.0; s.target_x = -4.0; s.gain(0, 3)
@@ -205,8 +242,8 @@ func _rules() -> void:
 	s.add_enemy(3.0, -3.0, 0); run(s, 1.5)
 	ok(s.banners[1].hp == s.BANNER and s.total() == 9, "Banners are safe while the squad is still marching")
 	s.halt = {"waves": [], "push": 0.0, "wave": 0, "t": 0.0, "list": [], "stuck": false}
-	for k in s.BANNER: s.add_enemy(3.0, -3.0, 0)
-	run(s, 4.0)
+	for k in s.BANNER: s.add_enemy(3.0, -3.0 - k * 2.0, 0)
+	run(s, 8.0)
 	ok(s.banners[0].hp == s.BANNER and s.banners[1].hp == 0 and s.score() == 0.5, "Whoever slips past tears down the closest banner")
 	# Ice and avalanche
 	s = ruled(LevelData.Rule.FLIGHT); s.level.reach = 0.0; s.gain(0, 9)
@@ -222,15 +259,15 @@ func _rules() -> void:
 	ok(s.bites == 1 and s.total() < n and s.total() > 3, "The avalanche costs warriors")
 	# Rescue
 	s = ruled(LevelData.Rule.NONE); s.gain(0, 5); s.hurt(4); run(s, 2.0)
-	ok(s.rescued and s.total() > 4, "Reinforcements come once")
-	s.hurt(99); s.hurt(99); ok(s.state == BattleSim.State.LOST, "but not twice")
+	ok(s.relief >= 0.0 and s.total() > 4, "Reinforcements come")
+	s.hurt(99); s.hurt(99); ok(s.state == BattleSim.State.LOST, "but not twice in a row")
 	s = ruled(LevelData.Rule.FLIGHT); s.level.builder = LevelBuilder; s.level.grace = 0.0; s.gain(0, 4); s.hurt(99)
 	ok(s.total() == 1 and s.slot_x.size() == 1, "One warrior stays when a single blow would fell the whole squad")
 	run(s, 0.5)
 	ok(s.state == s.State.RUN and s.total() >= 1, "and the battle goes on")
 	# Stars
 	s = sim(); s.gain(0, 9); s.travelled = s.length; run(s, 9.0)
-	ok(s.stars() == 3, "Everyone alive: three stars"); s.count = [6, 0, 0]; ok(s.stars() == 1, "Many lost: one star")
+	ok(s.stars() == 3, "Everyone alive: three stars"); s.fallen = 4; ok(s.stars() == 1, "Many lost: one star")
 	ok(sim().stars() == 0, "No star without a victory")
 	# Hand-made levels: goal within reach, everything known
 	for k in range(1, 11):

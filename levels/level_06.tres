@@ -1,19 +1,19 @@
 [gd_resource type="Resource" script_class="LevelData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/level_data.gd" id="1_hp1t2"]
+[ext_resource type="Script" path="res://scripts/data/levels/march.gd" id="1_qlymf"]
+[ext_resource type="Script" path="res://scripts/data/level_data.gd" id="2_ef28l"]
 
 [resource]
-script = ExtResource("1_hp1t2")
+script = ExtResource("2_ef28l")
 title = "Raven Tower"
 hint = "Close the portals quickly"
 theme = 1
 level_seed = 185
-track = PackedStringArray("cage", "open", "cage", "portal", "cage", "chest", "cage", "fence", "open", "bell", "cage", "portal", "cage", "rune", "chest", "narrow", "cage", "open", "cage", "portal", "cage", "fence", "cage", "chest", "cage", "bell", "open", "portal", "cage", "rune", "cage", "narrow", "chest", "portal", "cage", "open", "cage", "fence", "cage", "bell", "cage", "chest", "cage", "portal", "open", "rune", "open", "cage")
-horde = 29
-finale = 275
-enemy_hp = 1.4
+builder = ExtResource("1_qlymf")
+distance = 860.0
+specials = PackedStringArray("portal", "bell", "portal", "pen", "narrow", "portal")
+strength = 23.800000000000004
 brutes = 0.03
-runners = 0.07
-captives = 1.05
-grace = 72.0
+runners = 0.05
+grace = 200.0
 reward = 135

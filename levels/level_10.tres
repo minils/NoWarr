@@ -1,22 +1,22 @@
 [gd_resource type="Resource" script_class="LevelData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/level_data.gd" id="1_dld0a"]
+[ext_resource type="Script" path="res://scripts/data/levels/march.gd" id="1_wk7ud"]
+[ext_resource type="Script" path="res://scripts/data/level_data.gd" id="2_w6fxy"]
 
 [resource]
-script = ExtResource("1_dld0a")
+script = ExtResource("2_w6fxy")
 title = "Throne of Silence"
 hint = "Everything you have learned"
 theme = 2
 level_seed = 253
-track = PackedStringArray("cage", "open", "cage", "altar", "cage", "chest", "cage", "pumpkin", "open", "fence", "cage", "bell", "cage", "portal", "chest", "crystal", "cage", "open", "cage", "rune", "cage", "swarm", "cage", "chest", "cage", "narrow", "open", "altar", "cage", "pumpkin", "cage", "fence", "chest", "bell", "cage", "open", "cage", "portal", "cage", "crystal", "cage", "chest", "cage", "rune", "open", "swarm", "cage", "narrow", "cage", "altar", "chest", "pumpkin", "cage", "open", "cage", "fence", "open", "cage")
-horde = 38
-finale = 370
-enemy_hp = 1.8
-brutes = 0.05
-runners = 0.1
-captives = 1.1
+builder = ExtResource("1_wk7ud")
+distance = 940.0
+specials = PackedStringArray("pen", "rune", "bell", "altar", "pumpkin", "portal", "crystal")
+strength = 31.640000000000004
+brutes = 0.04
+runners = 0.06
 boss_name = "The Nameless King"
-boss_hp = 4000.0
+boss_hp = 47910.55360000001
 boss_calm = 1.3
-grace = 72.0
+grace = 200.0
 reward = 350

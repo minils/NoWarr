@@ -1,68 +1,60 @@
 extends LevelBuilder
-## Chain reaction. The hordes are far too tough to be shot, but pumpkins blow them up and set each other off.
-## Only the pumpkins in the front row can be reached, so it matters which one is lit.
+## Chain reaction. The stream is far too tough to be shot, but the pumpkins in it blow it up and set each other off.
 
-const TOUGH := 4.0
+const TOUGH := 2.4
+
+## Whoever aims at pumpkins has less time for cages and chests
+func might(d: float) -> float:
+	return lv.strength * 1.25 * pow(1.0 + d / 100.0, 1.6)
 
 func pumpkin(d: float, x: float, more := {}) -> Dictionary:
-	return super(d, x, {"r": 3.7}.merged(more, true))
+	return super(d, x, {"r": 4.6}.merged(more, true))
+
+## Pumpkins from one spot to another, close enough to light each other. More than 4.6 m apart breaks the chain.
+func chain(d: float, x: float, n: int, gap := 3.4, x1 := NAN) -> void:
+	for k in n: pumpkin(d + k * gap, x if is_nan(x1) else lerpf(x, x1, k / maxf(1.0, n - 1.0)))
 
 func _build() -> void:
-	strength = 7.0; growth = 0.16
-	# One shot, one bang: thirty enemies within the first seconds
-	first_cage(3)
-	wheat(27, 0, 4, 7)
-	thing("pumpkin", 26.6, 0, 0.8, 2.0, {"walk": WALK, "r": 4.6})
-	cage(36, 0, 2)
-	coins(39, 0)
-	# Act 1: one pumpkin clears one crowd
-	horde(56, LEFT, 5, 5, TOUGH)
-	pumpkin(57, LEFT, {"walk": WALK})
-	cage(62, RIGHT, 2)
-	horde(82, RIGHT, 5, 6, TOUGH)
-	pumpkin(83, RIGHT, {"walk": WALK})
-	recruits(84, LEFT, 2, 1)
-	horde(106, LEFT, 4, 5, TOUGH); pumpkin(106, LEFT, {"walk": WALK})
-	horde(114, RIGHT, 4, 5, TOUGH); pumpkin(114, RIGHT, {"walk": WALK})
-	chest(124, 0)
+	# One shot, one bang: forty enemies within the first seconds
+	first_cage(4)
+	wheat(33, 0, 5, 8)
+	thing("pumpkin", 33.0, 0, 0.8, 2.0, {"walk": WALK, "r": 5.0})
+	cage(44, 0, 4)
+	coins(48, 0)
+	# Act 1: one pumpkin clears one stretch of the stream
+	stream([[62, LEFT, 4], [140, LEFT, 5]], TOUGH * 0.7)
+	for k in 10: pumpkin(63 + k * 7.8, LEFT)
+	convoy(84, RIGHT, 6, 2, 0, 1.0)
+	stream([[140, LEFT, 5], [150, RIGHT, 5], [222, RIGHT, 6]], TOUGH * 0.8)
+	for k in 9: pumpkin(151 + k * 7.8, RIGHT)
+	convoy(168, LEFT, 6, 3, 1, 1.0)
+	chest(226, LEFT)
 	# Act 2: one sets off the next
-	say(120, "One sets off the next!")
-	horde(146, 0, FULL, 5, TOUGH)
-	for k in 4: pumpkin(147, -3.6 + k * 2.4, {"walk": WALK})
-	cage(162, LEFT, 3)
-	recruits(168, RIGHT, 3, 2)
-	# The left one runs back through the whole horde, the right one is a dud
-	horde(190, 0, FULL, 9, TOUGH)
-	for k in 4: pumpkin(190.5 + k * 1.9, -3.6 + k * 1.9, {"walk": WALK})
-	pumpkin(190.5, 3.6, {"walk": WALK, "r": 1.6})
-	for k in 2: pumpkin(194.5 + k * 2.4, -3.2 + k * 0.6, {"walk": WALK})
-	cage(212, RIGHT, 3, 1)
-	coins(208, LEFT)
-	# Two long columns, linked at the far end
-	horde(232, LEFT, 5, 11, TOUGH); horde(234, RIGHT, 5, 9, TOUGH)
-	for k in 5: pumpkin(233 + k * 2.4, LEFT, {"walk": WALK})
-	for k in 3: pumpkin(242.6 - k * 2.4, 0.0 if k == 0 else RIGHT, {"walk": WALK})
-	pumpkin(233, RIGHT, {"walk": WALK})
-	recruits(256, 0, 2, 2)
+	say(222, "One sets off the next!")
+	stream([[238, 0, 11], [298, 0, 11]], TOUGH)
+	for k in 4: chain(240 + k * 14.5, -3.2 if k % 2 == 0 else 3.2, 5, 2.4, 3.2 if k % 2 == 0 else -3.2)
+	recruits(290, 0, 4, 2)
+	stream([[306, RIGHT, 7], [396, RIGHT, 8]], TOUGH)
+	for k in 5: chain(308 + k * 18.0, RIGHT, 5)
+	forge(328, LEFT, 2)
+	stream([[396, RIGHT, 8], [408, LEFT, 8], [484, LEFT, 8]], TOUGH)
+	for k in 4: chain(410 + k * 18.5, LEFT, 5)
+	convoy(420, RIGHT, 6, 4)
 	# Act 3: they roll. Now the moment counts, not the spot.
-	say(262, "Wait for the right moment!")
-	horde(286, LEFT, 5, 7, TOUGH)
-	pumpkin(287, -1.0, {"walk": WALK, "vx": 2.6})
-	cage(300, RIGHT, 3)
-	horde(316, 0, 6, 8, TOUGH)
-	pumpkin(316, -3.6, {"walk": WALK, "vx": 3.0})
-	pumpkin(320, 3.6, {"walk": WALK, "vx": -3.0})
-	chest(336, LEFT)
-	recruits(336, RIGHT, 2, 1)
-	horde(352, RIGHT, 5, 8, TOUGH); horde(362, LEFT, 5, 8, TOUGH)
-	pumpkin(353, 0, {"walk": WALK, "vx": 2.6}); pumpkin(364, 0, {"walk": WALK, "vx": -2.6})
-	cage(380, 0, 4)
-	coins(384, 0, 8)
+	say(478, "Wait for the right moment!")
+	stream([[496, 0, 9], [560, 0, 10]], TOUGH * 0.8)
+	for k in 9: pumpkin(498 + k * 7.0, -3.4 if k % 2 == 0 else 3.4, {"vx": 3.4 if k % 2 == 0 else -3.4, "r": 5.0})
+	chest(568, LEFT)
+	cage(568, RIGHT, 6, 1)
+	stream([[572, LEFT, 7], [652, LEFT, 7]], TOUGH * 0.8)
+	for k in 11: pumpkin(574 + k * 7.0, 0, {"vx": 3.2 if k % 2 == 0 else -3.2, "r": 5.0})
+	forge(592, RIGHT, 2, 1.4)
 	# Act 4: the giant field
-	say(392, "Light the whole field!")
-	horde(424, 0, FULL, 22, TOUGH)
-	for row in 7:
-		for k in 3: pumpkin(424.5 + row * 2.5, (k - 1) * 2.7 + (0.6 if row % 2 == 1 else -0.6), {"walk": WALK})
-	thing("pumpkin", 443.5, 0, 1.6, might(443) * 0.8, {"walk": WALK, "r": 6.0})
-	coins(462, -2.0, 12, 0.35)
-	recruits(470, 0, 3)
+	say(664, "Light the whole field!")
+	recruits(660, 0, 4)
+	stream([[676, 0, FULL], [806, 0, FULL]], TOUGH * 1.2)
+	for k in 8: chain(678 + k * 15.6, -3.4 if k % 2 == 0 else 3.4, 5, 2.6, 3.4 if k % 2 == 0 else -3.4)
+	thing("pumpkin", 806, 0, 1.6, might(800) * 0.4, {"walk": WALK, "r": 8.0})
+	decor("gate", 828)
+	coins(806, -2.0, 12, 0.35)
+	recruits(814, 0, 3)

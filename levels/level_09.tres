@@ -1,19 +1,19 @@
 [gd_resource type="Resource" script_class="LevelData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/level_data.gd" id="1_iupvt"]
+[ext_resource type="Script" path="res://scripts/data/levels/march.gd" id="1_jj0m5"]
+[ext_resource type="Script" path="res://scripts/data/level_data.gd" id="2_2ri0w"]
 
 [resource]
-script = ExtResource("1_iupvt")
+script = ExtResource("2_2ri0w")
 title = "Sunken Crypt"
 hint = "Two altars, but only one gift"
 theme = 2
 level_seed = 236
-track = PackedStringArray("cage", "open", "cage", "altar", "cage", "chest", "cage", "rune", "open", "portal", "cage", "altar", "cage", "crystal", "chest", "fence", "cage", "open", "cage", "altar", "cage", "rune", "cage", "chest", "cage", "portal", "open", "altar", "cage", "crystal", "cage", "fence", "chest", "altar", "cage", "open", "cage", "rune", "cage", "portal", "cage", "chest", "cage", "altar", "open", "crystal", "cage", "fence", "cage", "altar", "chest", "rune", "open", "cage")
-horde = 36
-finale = 345
-enemy_hp = 1.7
+builder = ExtResource("1_jj0m5")
+distance = 920.0
+specials = PackedStringArray("altar", "rune", "altar", "portal", "altar", "crystal")
+strength = 29.68
 brutes = 0.04
-runners = 0.1
-captives = 1.1
-grace = 72.0
+runners = 0.06
+grace = 200.0
 reward = 215

@@ -1,19 +1,19 @@
 [gd_resource type="Resource" script_class="LevelData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/level_data.gd" id="1_kjwko"]
+[ext_resource type="Script" path="res://scripts/data/levels/march.gd" id="1_6xcig"]
+[ext_resource type="Script" path="res://scripts/data/level_data.gd" id="2_xo2it"]
 
 [resource]
-script = ExtResource("1_kjwko")
+script = ExtResource("2_xo2it")
 title = "Hall of Ice"
-hint = "Storm after storm"
+hint = "Shoot through the crystals"
 theme = 4
 level_seed = 219
-track = PackedStringArray("cage", "open", "cage", "crystal", "cage", "chest", "cage", "portal", "open", "fence", "cage", "bell", "cage", "swarm", "chest", "rune", "cage", "open", "cage", "crystal", "cage", "portal", "cage", "chest", "cage", "fence", "open", "bell", "cage", "swarm", "cage", "rune", "chest", "crystal", "cage", "open", "cage", "portal", "cage", "fence", "cage", "chest", "cage", "bell", "open", "swarm", "cage", "rune", "cage", "crystal", "open", "cage")
-horde = 34
-finale = 320
-enemy_hp = 1.6
-brutes = 0.04
-runners = 0.09
-captives = 1.1
-grace = 72.0
+builder = ExtResource("1_6xcig")
+distance = 900.0
+specials = PackedStringArray("crystal", "portal", "crystal", "bell", "crystal", "rune")
+strength = 27.72
+brutes = 0.03
+runners = 0.06
+grace = 200.0
 reward = 185

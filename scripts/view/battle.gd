@@ -37,7 +37,8 @@ var tilt := Tilt.new()
 
 var root: Control
 var lbl_count: Array[Label] = []
-var lbl_total: Label
+var lbl_weapon: Label                ## name of the current weapon, in the colour of its shots
+var _glint := 0.0
 var lbl_coin: Label
 var lbl_msg: Label
 var lbl_fps: Label
@@ -53,7 +54,9 @@ var _coin_buf := PackedFloat32Array()
 var _dungeon: ShaderMaterial
 var _halloween: ShaderMaterial
 
-const BLOBS := 800
+const BLOBS := 900
+## Colour and size of the shots with every weapon
+const BOLTS := [["b8ff6a", 1.0], ["f0ff5a", 1.0], ["ffd23a", 1.25], ["5affd0", 1.35], ["6ab8ff", 1.35], ["ff8a2a", 1.6], ["ff5a3a", 1.9], ["ff6ad0", 1.9], ["f4e6ff", 2.3]]
 const COINS := 80
 const MASKS := 200
 ## Skeletons look different at every place
@@ -81,7 +84,7 @@ func _ready() -> void:
 	add_child(cam)
 	var warm := {"light_col": Color("fff0d0"), "rim_col": Color("c79a3a"), "shade_col": Color("5a5478")}
 	for id in ["archer", "knight", "mage"]:
-		var r := CrowdRenderer.new(id, id, 110, 0.5, warm)
+		var r := CrowdRenderer.new(id, id, 170, 0.5, warm)
 		add_child(r); heroes.append(r)
 	var cold: Dictionary = FOES[level.theme].merged({"light_col": Color("f4f0ff")})
 	foes.append(CrowdRenderer.new("minion", "skeleton", BattleSim.MAX_ENEMIES, 0.5, cold))
@@ -223,6 +226,11 @@ func _make_hud() -> void:
 	for c in 3:
 		var l := Ui.label("", 30, Ui.CLS_COL[c])
 		chips.add_child(l); lbl_count.append(l)
+	lbl_weapon = Ui.label(Ui.t(BattleSim.WEAPONS[0]), 34, Ui.GOLD, true)
+	lbl_weapon.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	lbl_weapon.offset_top = -138; lbl_weapon.offset_bottom = -90
+	lbl_weapon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(lbl_weapon)
 	lbl_fps = Ui.label("", 20, Ui.DIM)
 	lbl_fps.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	lbl_fps.offset_top = -30; lbl_fps.offset_left = 10
@@ -317,8 +325,8 @@ func _consume() -> void:
 		Audio.play(e[0])
 		match e[0]:
 			"kill":
-				if dying.size() < 70: dying.append([e[1], e[2], e[3], 0.0])
-				fx.emit(at, 3, Color("e9e2cf"), 2.6, 0.12, 0.45)
+				if dying.size() < 130: dying.append([e[1], e[2], e[3], 0.0])
+				fx.emit(at, 2, Color("e9e2cf"), 2.6, 0.12, 0.45)
 			"clash": 
 				fx.emit(at, 6, Color("e9e2cf"), 3.5, 0.14, 0.5)
 				if dying.size() < 70: dying.append([e[1], e[2], e[3], 0.0])
@@ -335,9 +343,21 @@ func _consume() -> void:
 			"coin": sparks.emit(at, 4, Ui.GOLD, 2.4, 0.09, 0.4)
 			"burst": sparks.emit(at, 9, Color("6fe0ff"), 3.4, 0.13, 0.35, 2.0)
 			"rune": sparks.emit(at + Vector3.UP, 12, Color("ffd36a"), 3.2, 0.12, 0.6)
-			"chest_open":
-				sparks.emit(at + Vector3.UP * 0.4, 46, Ui.GOLD, 5.0, 0.16, 0.9)
-				_say(Ui.t(e[3]) + "!")
+			"chest_open": sparks.emit(at + Vector3.UP * 0.4, 46, Ui.GOLD, 5.0, 0.16, 0.9)
+			"weapon":
+				# The whole squad lights up with the new weapon
+				sparks.emit(at + Vector3.UP, 30, Ui.GOLD, 5.0, 0.16, 0.9)
+				for k in 24: sparks.emit(Vector3(sim.sx + cos(k * TAU / 24.0) * sim.radius, 0.4, sin(k * TAU / 24.0) * sim.radius), 1, _bolt_color(), 4.0, 0.22, 0.7, 2.0)
+				_glint = 1.0
+				_say(Ui.t(e[3]) + "!", 1.4)
+			"cell_open":
+				var up := at + ThingView.cell(e[3].left, e[3].cells)
+				fx.emit(up, 18, Color("8a5a34"), 5.0, 0.2, 0.8)
+				sparks.emit(up, 16, Ui.GOLD, 4.5, 0.15, 0.7)
+				_shake = maxf(_shake, 0.12)
+			"convoy_open":
+				fx.emit(at + Vector3.UP * 0.8, 40, Color("8a5a34"), 6.0, 0.24, 0.9)
+				_shake = 0.3
 			"chest_crash": fx.emit(at, 30, Color("9a6a3a"), 4.5, 0.2, 0.7); _shake = 0.35
 			"chip": fx.emit(at + Vector3.UP * 0.6, 5, _thing_color(e[3]), 2.6, 0.13, 0.5)
 			"cage_open", "fence_open", "shatter":
@@ -366,7 +386,6 @@ func _consume() -> void:
 				fx.emit(at + Vector3.UP, 20, Color("8c84a8"), 4.5, 0.2, 0.8)
 			"altar_open":
 				sparks.emit(at + Vector3.UP, 46, Ui.GOLD, 5.0, 0.16, 0.9)
-				if e[3].gift == "weapon": _say(Ui.t(BattleSim.WEAPONS[mini(sim.weapon, BattleSim.WEAPONS.size() - 1)]) + "!")
 			"altar_out": sparks.emit(at + Vector3.UP * 0.5, 14, Color("50c8b8"), 2.0, 0.16, 0.8, -2.0)
 			"say": _say(Ui.t(e[3]), 2.2)
 			"halt_end":
@@ -391,7 +410,6 @@ func _consume() -> void:
 				sparks.emit(at + Vector3.UP, 90, Color("e8f2ff"), 7.0, 0.4, 1.0, 5.0)
 				_shake = 0.6
 				_say(Ui.t("The avalanche has caught you!"), 1.8)
-			"finale": _say(Ui.t("The great horde!"), 2.4)
 			"boss":
 				boss_box.visible = true
 				_say(Ui.t(e[3]), 2.4)
@@ -477,6 +495,11 @@ func _draw_world(a: float, dt: float) -> void:
 			for k in t.n:
 				var r: float = 0.0 if t.n == 1 else 0.36 + 0.05 * t.n
 				h.add(t.x + cos(k * TAU / t.n + 0.5) * r, 0.0 if t.kind == "cage" else 0.42, z + sin(k * TAU / t.n + 0.5) * r * 0.8, h.anims.cheer, t.id * 3.0 + k * 5.0)
+		if t.kind == "convoy":
+			for c in t.left:
+				var at := ThingView.cell(c, t.cells)
+				for k in mini(t.n, 3): heroes[t.cls].add(t.x + at.x + (k - (mini(t.n, 3) - 1) * 0.5) * 0.36, at.y, z + (k % 2) * 0.3 - 0.1, heroes[t.cls].anims.cheer, t.id * 3.0 + c * 7.0 + k * 5.0, 0.0, 1.0, 0.85)
+			nb = _blob(nb, t.x, z, 4.6)
 		if t.kind == "ice" and t.n > 0:
 			# Frozen in the middle of a movement
 			for k in t.n: heroes[t.cls].add(t.x + (k % 4 - (mini(t.n, 4) - 1) * 0.5) * 0.62, 0.0, z + 0.1 - (k / 4) * 0.7, heroes[t.cls].anims.cheer, float(k * 7 % 20), 0.35, 1.0, 1.0, true)
@@ -505,7 +528,7 @@ func _draw_world(a: float, dt: float) -> void:
 		var x := lerpf(s.epx[i], s.ex[i], a)
 		var z := lerpf(s.epz[i], s.ez[i], a)
 		var ty := s.ety[i]
-		foes[ty].add(x, 0.0, z, w0 if ty == 0 else (w1 if ty == 1 else w2), (s.eoff[i] + 1.0) * 12.0, s.eflash[i])
+		foes[ty].add(x, 0.0, z, w0 if ty == 0 else (w1 if ty == 1 else w2), (s.eoff[i] + 1.0) * 12.0, s.eflash[i], 1.0, s.esize[i])
 		if z > -34.0: nb = _blob(nb, x, z, 1.3 if ty == 1 else 0.9)
 		if masks and heads < MASKS and ty != 2:
 			# Pumpkin instead of a skull, nodding a little
@@ -516,6 +539,10 @@ func _draw_world(a: float, dt: float) -> void:
 			_mask_buf[o + 4] = k * sin(nod); _mask_buf[o + 5] = k * cos(nod); _mask_buf[o + 7] = 1.0 if ty == 1 else 0.66
 			_mask_buf[o + 10] = k; _mask_buf[o + 11] = z + 0.05
 			heads += 1
+	# Two brutes pull every prison wagon
+	for t in s.things:
+		if t.kind == "convoy" and t.get("drive", 0.0) > 0.0:
+			for k: float in [-0.5, 0.5]: foes[1].add(t.x + k, 0.0, t.z + off - 2.4, w1, k * 9.0, 0.0, -1.0, 0.8)
 	if masks:
 		if heads > 0: masks.multimesh.buffer = _mask_buf
 		masks.multimesh.visible_instance_count = heads
@@ -580,6 +607,9 @@ func _draw_world(a: float, dt: float) -> void:
 	for c in 3:
 		lbl_count[c].visible = s.count[c] > 0
 		lbl_count[c].text = "%s %d" % [Ui.t(Ui.CLS_NAME[c]), s.count[c]]
+	_glint = maxf(0.0, _glint - dt * 1.5)
+	lbl_weapon.text = Ui.t(BattleSim.WEAPONS[mini(s.weapon, BattleSim.WEAPONS.size() - 1)])
+	lbl_weapon.modulate = _bolt_color().lerp(Color.WHITE, 0.25 + 0.75 * _glint)
 	_msg_t -= dt
 	if _msg_t < -0.2 and _next_msg != "":
 		_say(Ui.t(_next_msg), 3.0)
@@ -597,20 +627,24 @@ func _prune(nodes: Dictionary, alive: Array) -> void:
 			nodes[k].queue_free()
 			nodes.erase(k)
 
+func _bolt_color() -> Color:
+	return Color(BOLTS[mini(sim.weapon, BOLTS.size() - 1)][0])
+
 func _draw_bolts(a: float) -> void:
 	var s := sim
+	var own := _bolt_color()
+	var thick: float = BOLTS[mini(s.weapon, BOLTS.size() - 1)][1]
 	var nb := 0
 	var no := 0
 	for i in s.bn:
 		var z := lerpf(s.bpz[i], s.bz[i], a)
 		var k := s.bkind[i]
-		var c: Color = Color("b8ff6a") if k == 0 else (Color("ffc860") if k == 1 else Color("5fd8ff"))
-		if s.weapon >= 3 and k == 0: c = Color("ff9a35")
+		var c: Color = own if k == 0 else (Color("ffc860") if k == 1 else Color("5fd8ff"))
 		# Mages throw round orbs, everyone else fires streaks
 		if k == 2:
 			_put_glow(_orb_buf, no, s.bx[i], z, 1.5, 1.5, c); no += 1
 		else:
-			_put_glow(_bolt_buf, nb, s.bx[i], z + 0.4, 0.42 if k == 0 else 0.8, 2.1 if k == 0 else 1.1, c); nb += 1
+			_put_glow(_bolt_buf, nb, s.bx[i], z + 0.4, 0.42 * thick if k == 0 else 0.8, 2.1 * sqrt(thick) if k == 0 else 1.1, c); nb += 1
 	if nb > 0: bolts.multimesh.buffer = _bolt_buf
 	if no > 0: orbs.multimesh.buffer = _orb_buf
 	bolts.multimesh.visible_instance_count = nb

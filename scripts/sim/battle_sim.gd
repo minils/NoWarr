@@ -6,27 +6,33 @@ extends RefCounted
 const DT := 1.0 / 30.0
 const HALF := 4.6
 const VIEW := 58.0
-const SCROLL := 4.6
-const MAX_ENEMIES := 600
+const SCROLL := 7.0
+const MAX_ENEMIES := 700
 const MAX_SHOWN := 90
 const SPACING := 0.37
 const CARGO := 20                  ## what the harvest wagon can lose
 const BANNER := 3                  ## enemies it takes to tear down a banner
-const PATIENCE := 5.0             ## seconds a wall of ice can hold up a squad at most
+const PATIENCE := 3.2             ## seconds a wall of ice can hold up a squad at most
+const RELIEF := 50.0               ## seconds until reinforcements can come again
+const SHOCK := 0.6                 ## seconds between two hits on the wagon or a banner
 const CHASE := 12.0                ## largest lead over the avalanche
 
 enum Cls { ARCHER, KNIGHT, MAGE }
 enum State { RUN, BOSS, WON, LOST }
 
-const RATE := [2.6, 1.1, 0.9]      ## shots per second
+const RATE := [3.6, 1.6, 1.3]      ## shots per second
 const DAMAGE := [1.0, 1.6, 1.8]
 const GUARD := 3                   ## hits a knight can take
-const SPEED := [28.0, 20.0, 18.0]
+const SPEED := [42.0, 32.0, 28.0]
 const E_HP := [1.0, 7.0, 0.8]
-const E_SPEED := [1.3, 0.9, 4.2]
+const E_SPEED := [2.2, 1.7, 5.5]
 const E_HIT := [1, 3, 1]
 const E_RADIUS := [0.42, 0.62, 0.42]
-const WEAPONS := ["Bolts", "Rapid fire", "Piercing", "Rune bolts", "Master runes"]
+const WEAPONS := ["Bolts", "Rapid fire", "Rune bolts", "Piercing", "Split shot", "Fire bolts", "Heavy bolts", "Storm of bolts", "Master runes"]
+## What each of them adds to the ones before: [rate, damage, enemies passed at full force, side shots, reach of the fire]
+const ARMS := [[1.0, 1.0, 0, 0, 0.0], [1.5, 1.0, 0, 0, 0.0], [1.5, 1.5, 0, 0, 0.0], [1.5, 1.6, 1, 0, 0.0], [1.5, 1.6, 1, 1, 0.0],
+	[1.5, 1.8, 1, 1, 1.0], [1.5, 2.6, 1, 1, 1.0], [2.0, 2.7, 1, 1, 1.0], [2.0, 3.8, 1, 1, 1.2]]
+const FLEE := 23.0                 ## distance at which a prison wagon notices the squad and drives off
 
 var level: LevelData
 var rng := RandomNumberGenerator.new()
@@ -62,6 +68,7 @@ var ex := PackedFloat32Array(); var ez := PackedFloat32Array()
 var epx := PackedFloat32Array(); var epz := PackedFloat32Array()
 var ehp := PackedFloat32Array(); var eoff := PackedFloat32Array()
 var ety := PackedInt32Array(); var eflash := PackedFloat32Array()
+var esize := PackedFloat32Array()  ## tougher ones are larger
 
 # Projectiles
 var bn := 0
@@ -71,7 +78,7 @@ var bdmg := PackedFloat32Array(); var bkind := PackedInt32Array(); var bpierce :
 
 var recruits: Array = []
 var chests: Array = []
-var things: Array = []             ## everything else that reacts to shots, see LevelData.SECTIONS
+var things: Array = []             ## everything else that reacts to shots, see LevelBuilder
 var walls: Array = []
 var pickups: Array = []
 var hazards: Array = []
@@ -85,13 +92,17 @@ var banners: Array = []            ## what the squad defends during a siege
 var decor: Array = []              ## scenery that belongs to one spot of the track
 var chase := INF                   ## distance of the avalanche behind the squad
 var bites := 0                     ## how often the avalanche has caught the squad
-var rescued := false               ## the reinforcements have already come
+var relief := -INF                 ## when the last reinforcements came
+var reliefs := 2                   ## how often they can still come
+var fallen := 0                    ## warriors lost so far
+var joined := 1                    ## and all who ever marched along
 var slipped := 0                   ## enemies that reached the squad or got past it
 var blasted := 0                   ## enemies that fell to explosions
 
 var _uid := 0
 var _queue: Array
 var _next := 0
+var _toll := 3.0                   ## warriors that enemies may still cost right now, see _pay()
 var _waves := 0                    ## waves of all halts together
 var _waves_done := 0
 var _marks: Array = []             ## things that happen when the squad reaches a spot: halts, lane changes, messages
@@ -114,13 +125,15 @@ func _init(lv: LevelData, up: Dictionary = {}) -> void:
 	if not wagon.is_empty() and not _marks.is_empty() and _marks[0].t == "lane" and _marks[0].d <= 0.0:
 		wagon.goal = _marks[0].x; wagon.x = wagon.goal; wagon.px = wagon.goal
 	count = [1 + int(up.get("start", 0)), 0, 0]
+	joined = count[0]
 	mul_damage = 1.0 + 0.10 * int(up.get("damage", 0))
 	mul_rate = 1.0 + 0.06 * int(up.get("rate", 0))
 	mul_coin = 1.0 + 0.15 * int(up.get("coin", 0))
-	for a in [ex, ez, epx, epz, ehp, eoff, eflash]: a.resize(MAX_ENEMIES)
+	for a in [ex, ez, epx, epz, ehp, eoff, eflash, esize]: a.resize(MAX_ENEMIES)
 	ety.resize(MAX_ENEMIES)
 	_link.resize(MAX_ENEMIES)
 	_head.resize(COLS * ROWS)
+	_head.fill(-1)
 	for a in [bx, bz, bpz, bdmg, bvx]: a.resize(512)
 	bfan.resize(512)
 	bkind.resize(512); bpierce.resize(512)
@@ -129,11 +142,17 @@ func _init(lv: LevelData, up: Dictionary = {}) -> void:
 func total() -> int:
 	return count[0] + count[1] + count[2]
 
-## Theoretical damage per second, for display and balancing
+## What the current weapon can do, see ARMS. Beyond the last one every further find adds a little.
+func arms() -> Array:
+	var a: Array = ARMS[mini(weapon, ARMS.size() - 1)].duplicate()
+	a[1] *= 1.0 + 0.15 * maxi(0, weapon - ARMS.size() + 1)
+	return a
+
+## Theoretical damage per second, for display and balancing. Mages hit several enemies at once.
 func dps() -> float:
-	var d := 0.0
-	for c in 3: d += count[c] * RATE[c] * DAMAGE[c]
-	return d * mul_rate * mul_damage * (1.4 if weapon >= 1 else 1.0) * (1.6 if weapon >= 3 else 1.0) * (1.0 + 0.3 * maxi(0, weapon - 3))
+	var a := arms()
+	var d: float = count[0] * RATE[0] * DAMAGE[0] * (1.0 + 0.35 * a[2] + 0.25 * a[3] + 0.25 * a[4]) + count[1] * RATE[1] * DAMAGE[1] * 1.35 + count[2] * RATE[2] * DAMAGE[2] * 2.5
+	return d * mul_rate * mul_damage * a[0] * a[1]
 
 func progress() -> float:
 	# Waves of a halt count like some metres of track
@@ -142,6 +161,7 @@ func progress() -> float:
 func step() -> void:
 	time += DT
 	psx = sx
+	_toll = minf(_toll + maxf(1.0, total() * 0.06) * DT, maxf(3.0, total() * 0.08))
 	if state == State.WON or state == State.LOST:
 		end_time += DT
 	# The track slows down softly for a halt, but a wall of ice stops everybody at once
@@ -171,7 +191,7 @@ func score() -> float:
 		LevelData.Rule.ESCORT: return wagon.cargo / float(CARGO)
 		LevelData.Rule.SIEGE: return banners.filter(func(b): return b.hp > 0).size() / float(maxi(1, banners.size()))
 		LevelData.Rule.FLIGHT: return maxf(0.0, 1.0 - bites * 0.2)
-	return total() / float(maxi(1, peak))
+	return 1.0 - fallen / float(joined)
 
 ## One star for the victory, two more for the goal of the level
 func stars() -> int:
@@ -190,9 +210,10 @@ func _place(q: Dictionary, z: float) -> void:
 	var help := aid(q.get("might", 0.0))
 	match q.t:
 		"enemy":
-			if help > 0.99 or rng.randf() < maxf(help, 0.4): add_enemy(q.x, z, q.ty, q.hp)
+			# Weaker enemies first, so that a stream stays a stream; only then fewer
+			if help > 0.5 or rng.randf() < help * 2.0: add_enemy(q.x, z, q.ty, q.hp * maxf(help * help, 0.2) * _pressure(q.get("might", 0.0)))
 		"recruit": recruits.append({"id": uid(), "x": q.x, "z": z, "cls": q.cls, "n": q.n, "pen": q.get("pen", 0), "free": false})
-		"thing": things.append(q.merged({"id": uid(), "z": z, "hp": q.hp * help, "max": q.hp * help, "flash": 0.0, "wait": 0.5}, true))
+		"thing": things.append(q.merged({"id": uid(), "z": z, "hp": q.hp * help, "max": q.hp * help, "flash": 0.0, "wait": 0.5, "left": q.get("cells", 0)}, true))
 		"chest": chests.append({"id": uid(), "x": q.x, "z": z, "hp": q.hp * help, "max": q.hp * help, "flash": 0.0})
 		"wall": walls.append({"id": uid(), "x0": q.x0, "x1": q.x1, "z": z, "len": q.len})
 		"coin": pickups.append({"x": q.x, "z": z})
@@ -209,12 +230,11 @@ func _reach_marks() -> void:
 			"lane": if not wagon.is_empty(): wagon.goal = m.x
 			"halt": halt = {"waves": m.waves, "push": m.push, "wave": -1, "t": 0.0, "list": [], "stuck": m.get("stuck", false)}
 
-## A halt goes on until its last wave is beaten. A wave starts once the one before it is gone,
-## so there is always a moment to breathe, and it is shorter for those who shoot well.
+## A halt goes on until its last wave is beaten. A wave starts once the one before it is nearly gone.
 func _run_halt() -> void:
 	if halt.is_empty() or state != State.RUN: return
 	halt.t += DT
-	if halt.list.is_empty() and en == 0 and not things.any(func(t): return t.kind == "portal"):
+	if halt.list.is_empty() and en <= (0 if halt.wave + 1 >= halt.waves.size() else 10) and not things.any(func(t): return t.kind == "portal"):
 		if halt.wave + 1 >= halt.waves.size():
 			# What stands around in a siege would only be in the way afterwards
 			for i in range(things.size() - 1, -1, -1):
@@ -247,9 +267,12 @@ func _move_wagon() -> void:
 	if wagon.is_empty(): return
 	wagon.px = wagon.x
 	wagon.flash = maxf(0.0, wagon.flash - DT * 5.0)
-	if halt.is_empty(): wagon.x = move_toward(wagon.x, wagon.goal, 2.4 * DT)
+	if halt.is_empty(): wagon.x = move_toward(wagon.x, wagon.goal, 4.0 * DT)
 
+## In the middle of a stream the wagon and the banners lose one piece after another, not all at once
 func _hit_wagon(n: int) -> void:
+	if time < wagon.get("safe", 0.0): return
+	wagon.safe = time + SHOCK
 	wagon.cargo = maxi(0, wagon.cargo - n)
 	wagon.flash = 1.0
 	events.append(["cargo", wagon.x, wagon.z, n])
@@ -258,7 +281,8 @@ func _tear_banner(x: float, n: int) -> void:
 	var best: Dictionary = {}
 	for b in banners:
 		if b.hp > 0 and (best.is_empty() or absf(b.x - x) < absf(best.x - x)): best = b
-	if best.is_empty(): return
+	if best.is_empty() or time < best.get("safe", 0.0): return
+	best.safe = time + SHOCK
 	best.hp = maxi(0, best.hp - n)
 	best.flash = 1.0
 	events.append(["banner_down" if best.hp == 0 else "banner_hit", best.x, best.z, null])
@@ -278,6 +302,10 @@ func _avalanche() -> void:
 func aid(might: float) -> float:
 	return clampf(dps() / might, 0.25, 1.0) if might > 0.0 else 1.0
 
+## A squad far stronger than expected meets a slightly tougher stream, so that it never gets out of breath completely
+func _pressure(might: float) -> float:
+	return pow(maxf(1.0, dps() / might / 1.1), 0.7) if might > 0.0 else 1.0
+
 ## Stable number by which the view finds an object again
 func uid() -> int:
 	_uid += 1
@@ -288,6 +316,7 @@ func add_enemy(x: float, z: float, ty: int, hp := 1.0) -> void:
 	ex[en] = x; ez[en] = z; epx[en] = x; epz[en] = z
 	ehp[en] = E_HP[ty] * hp
 	ety[en] = ty; eflash[en] = 0.0
+	esize[en] = 1.0 + clampf(log(maxf(1.0, hp)) * 0.08, 0.0, 0.25)
 	eoff[en] = rng.randf_range(-1.0, 1.0)
 	en += 1
 
@@ -295,14 +324,14 @@ func _kill(i: int) -> void:
 	en -= 1
 	if i != en:
 		ex[i] = ex[en]; ez[i] = ez[en]; epx[i] = epx[en]; epz[i] = epz[en]
-		ehp[i] = ehp[en]; eoff[i] = eoff[en]; ety[i] = ety[en]; eflash[i] = eflash[en]
+		ehp[i] = ehp[en]; eoff[i] = eoff[en]; ety[i] = ety[en]; eflash[i] = eflash[en]; esize[i] = esize[en]
 
 func _move_things(dz: float) -> void:
 	for i in range(recruits.size() - 1, -1, -1):
 		var r: Dictionary = recruits[i]
-		r.z += dz
-		if r.get("free", false):
-			# Freed warriors run to the squad
+		if not r.free or r.z < 0.0: r.z += dz
+		if r.free:
+			# Freed warriors run to the squad, also from behind
 			r.z = move_toward(r.z, 0.0, 9.0 * DT)
 			r.x = move_toward(r.x, sx, 8.0 * DT)
 		elif r.get("pen", 0) != 0:
@@ -320,14 +349,14 @@ func _move_things(dz: float) -> void:
 		if c.z > -radius - 0.6 and c.z < 0.8 and absf(c.x - sx) < radius + 0.9:
 			events.append(["chest_crash", c.x, c.z, null])
 			chests.remove_at(i)
-			hurt(maxi(3, total() / 5))
+			hurt(maxi(2, total() / 8))
 		elif c.z > 9.0: chests.remove_at(i)
 	for i in range(walls.size() - 1, -1, -1):
 		walls[i].z += dz
 		if walls[i].z - walls[i].len > 9.0: walls.remove_at(i)
 	for i in range(pickups.size() - 1, -1, -1):
 		var c: Dictionary = pickups[i]
-		c.z += dz
+		c.z += dz if scroll > 1.0 else 3.0 * DT       # rolls towards a squad that holds its ground
 		if absf(c.z) < radius + 0.5 and absf(c.x - sx) < radius + 0.7:
 			coins += mul_coin
 			events.append(["coin", c.x, c.z, null])
@@ -341,7 +370,8 @@ func _move_things(dz: float) -> void:
 			elif a[i].z > 14.0: a.remove_at(i)
 	for i in range(things.size() - 1, -1, -1):
 		var t: Dictionary = things[i]
-		t.z += dz + t.get("walk", 0.0) * DT
+		if t.get("drive", 0.0) > 0.0 and t.z > -FLEE: t.z += dz * (1.0 - t.drive)
+		else: t.z += dz + t.get("walk", 0.0) * DT
 		t.flash = maxf(0.0, t.flash - DT * 6.0)
 		if t.get("vx", 0.0) != 0.0:
 			t.x += t.vx * DT
@@ -362,7 +392,7 @@ func _move_things(dz: float) -> void:
 			t.wait -= DT
 			if t.wait <= 0.0:
 				t.wait = t.every
-				add_enemy(t.x + rng.randf_range(-0.5, 0.5), t.z + 0.8, 0, level.enemy_hp)
+				add_enemy(t.x + rng.randf_range(-0.5, 0.5), t.z + 0.8, 0, t.get("foe", 1.0))
 				events.append(["portal", t.x, t.z, null])
 		if t.z > -radius - 0.5 and t.z < 0.8 and absf(t.x - sx) < radius * 0.9 + t.w and state < State.WON:
 			_touch(t)
@@ -379,8 +409,23 @@ func _hit_thing(t: Dictionary, dmg: float) -> void:
 	var before := ceili(t.hp / t.max * 6.0)
 	t.hp -= dmg
 	t.flash = 1.0
+	if t.kind == "convoy":
+		_open_cells(t)
+		return
 	if t.hp > 0.0 and ceili(t.hp / t.max * 6.0) < before: events.append(["chip", t.x, t.z, t.kind])
 	if t.hp <= 0.0 and t.kind == "rune": events.append(["rune_full", t.x, t.z, null])
+
+## The longer a prison wagon is under fire, the more of its cells burst. Each one pays at once.
+func _open_cells(t: Dictionary) -> void:
+	while t.left > clampi(ceili(t.hp / t.max * t.cells), 0, t.cells):
+		t.left -= 1
+		if t.gift == "weapon": _arm(t.x, t.z)
+		else: _free(t.cls, t.n, t.x, t.z)
+		events.append(["cell_open", t.x, t.z, t])
+
+func _arm(x: float, z: float) -> void:
+	weapon += 1
+	events.append(["weapon", x, z, WEAPONS[mini(weapon, WEAPONS.size() - 1)]])
 
 ## Opens everything that was shot to pieces. Loops because pumpkins set each other off.
 func _open_things() -> void:
@@ -399,6 +444,7 @@ func _open(t: Dictionary) -> void:
 	events.append([t.kind + "_open", t.x, t.z, t])
 	match t.kind:
 		"cage": _free(t.cls, t.n, t.x, t.z)
+		"convoy": _open_cells(t)
 		"fence":
 			for r in recruits:
 				if r.pen == t.pen: r.pen = 0; r.free = true
@@ -407,16 +453,16 @@ func _open(t: Dictionary) -> void:
 			# One gap is enough, the rest of the wall falls to pieces. Whoever is frozen in there stays behind.
 			if t.get("n", 0) > 0: _free(t.cls, t.n, t.x, t.z)
 			for i in en:
-				if ez[i] < t.z and ez[i] > t.z - 5.0: _damage(i, 3.0 * level.enemy_hp)
+				if ez[i] < t.z and ez[i] > t.z - 3.0: _damage(i, ehp[i])
 			for i in range(things.size() - 1, -1, -1):
 				if things[i].kind == "ice" and things[i].wall == t.wall:
 					events.append(["shatter", things[i].x, things[i].z, "ice"])
 					things.remove_at(i)
 		"bell":
-			_throw_back(0.5)
+			_throw_back(0.0)
 		"portal": coins += 4.0 * mul_coin
 		"altar":
-			if t.gift == "weapon": weapon += 1
+			if t.gift == "weapon": _arm(t.x, t.z)
 			else: _free(t.cls, t.n, t.x, t.z)
 			for o in things:
 				if o.kind == "altar" and o.pair == t.pair:
@@ -440,26 +486,28 @@ func _explode(x: float, z: float, reach := BLAST) -> void:
 		var dx := ex[i] - x
 		var dz := ez[i] - z
 		if dx * dx + dz * dz < reach * reach:
-			if ehp[i] > 0.0 and ehp[i] <= 9.0 * level.enemy_hp: blasted += 1
-			_damage(i, 9.0 * level.enemy_hp)
+			# Fells everything but the heavy ones
+			var heavy := ety[i] == 1
+			if ehp[i] > 0.0 and not heavy: blasted += 1
+			_damage(i, ehp[i] * 0.7 if heavy else ehp[i])
 	for o in things:
 		if o.kind in ["rune", "crystal", "ice"] or Vector2(o.x - x, o.z - z).length() > reach: continue
 		# Pumpkins go off one after another, so that a chain can be watched running
 		if o.kind == "pumpkin": o.fuse = minf(o.get("fuse", INF), 0.13)
-		else: o.hp -= 9.0 * level.enemy_hp
+		else: o.hp -= o.max * 0.4
 
 ## The squad runs into something that is still standing
 func _touch(t: Dictionary) -> void:
 	match t.kind:
 		"rune":
 			var k := lit(t)
-			var change: int = [-3, -2, -1, 1, 2, 3, 4][k] * t.n
+			var change: int = [-2, -2, -1, 2, 3, 4, 6][k] * t.n
 			events.append(["rune_good" if change > 0 else "rune_bad", t.x, t.z, change])
 			if change > 0: gain(Cls.ARCHER, change)
 			else: hurt(mini(-change, total() - 1))
 		"pumpkin":
 			_open(t)
-			hurt(maxi(2, total() / 6))
+			hurt(maxi(2, total() / 8))
 		"barricade":
 			events.append(["chest_crash", t.x, t.z, null])
 			hurt(maxi(2, total() / 10))
@@ -467,7 +515,7 @@ func _touch(t: Dictionary) -> void:
 			events.append(["chest_crash", t.x, t.z, null])
 			for r in recruits:
 				if r.pen == t.get("pen", -1): r.pen = 0; r.free = true
-			hurt(maxi(4, total() / 4))
+			hurt(maxi(2, total() / 6))
 		_: events.append(["shatter", t.x, t.z, t.kind])
 
 # --- Squad -----------------------------------------------------------------
@@ -475,12 +523,25 @@ func _touch(t: Dictionary) -> void:
 func gain(cls: int, n: int) -> void:
 	if cls == Cls.KNIGHT and count[1] == 0: guard = GUARD
 	count[cls] += n
+	joined += n
 	peak = maxi(peak, total())
 	_reform()
 
+## Enemies that reach the squad or slip past cost a warrior each. But a stream that breaks through
+## takes only a small share of the squad per second, so that there is time to get back in front of it.
+func _pay(n: int) -> void:
+	if _toll < 1.0: return
+	n = mini(n, int(_toll))
+	_toll -= n
+	hurt(n)
+
+## At the start the last three cannot fall. A halt ends that, otherwise it could go on forever.
+func _graced() -> bool:
+	return travelled < level.grace and halt.is_empty()
+
 func hurt(points: int) -> void:
 	if state == State.WON or state == State.LOST: return
-	if travelled < level.grace: points = clampi(total() - 3, 0, points)
+	if _graced(): points = clampi(total() - 3, 0, points)
 	var before := total()
 	for k in points:
 		if count[1] > 0:
@@ -491,22 +552,24 @@ func hurt(points: int) -> void:
 		elif count[0] > 0: count[0] -= 1
 		elif count[2] > 0: count[2] -= 1
 	if total() < before:
+		fallen += before - total()
 		events.append(["loss", sx, 0.0, before - total()])
 		_reform()
-	if total() <= 2 and level.builder and not rescued: _rescue()
+	if total() <= 2 and reliefs > 0 and time > relief + RELIEF and state == State.RUN and not _graced(): _rescue()
 	if total() <= 0:
 		state = State.LOST
 		events.append(["lost", sx, 0.0, null])
 
-## Once per battle: when only two are left, the horde is thrown back and fresh warriors come running from behind.
+## When only two are left, the horde is thrown back and fresh warriors come running from behind, but not again right away.
 ## The victory stays within reach, but the stars for it are probably gone.
 func _rescue() -> void:
-	rescued = true
+	relief = time
+	reliefs -= 1
 	if total() == 0:
 		count[0] = 1
 		_reform()
 	_throw_back(1.0)
-	_free(Cls.ARCHER, 4 + peak / 4, sx, 8.0)
+	_free(Cls.ARCHER, 5 + peak / 4, sx, 8.0)
 	events.append(["rescue", sx, 2.0, null])
 
 func _reform() -> void:
@@ -543,34 +606,38 @@ func _move_squad() -> void:
 			else: sx = left if sx < (left + right) * 0.5 else right
 
 func _fire() -> void:
-	var rate := mul_rate * (1.4 if weapon >= 1 else 1.0)
-	var dmg := mul_damage * (1.6 if weapon >= 3 else 1.0) * (1.0 + 0.3 * maxi(0, weapon - 3))
+	var a := arms()
 	for c in 3:
 		if count[c] == 0: continue
-		acc[c] += count[c] * RATE[c] * rate * DT
+		acc[c] += count[c] * RATE[c] * mul_rate * a[0] * DT
 		var k := int(acc[c])
 		if k == 0: continue
 		acc[c] -= k
 		var shots := mini(k, 5 if c == 0 else 2)
 		for s in shots:
-			if bn >= 512: return
 			var o := rng.randi() % slot_x.size()
 			for tries in 6:
 				if slot_cls[o] == c: break
 				o = rng.randi() % slot_x.size()
-			bx[bn] = sx + slot_x[o] * 0.9
-			bz[bn] = slot_z[o] - 0.5; bpz[bn] = bz[bn]
-			bdmg[bn] = DAMAGE[c] * dmg * k / float(shots)
-			bkind[bn] = c; bvx[bn] = 0.0; bfan[bn] = 0
-			bpierce[bn] = (1 if c == 1 else 0) + (1 if weapon >= 2 and c != 2 else 0)
-			bn += 1
+			var dmg: float = DAMAGE[c] * mul_damage * a[1] * k / float(shots)
+			var pierce: int = (1 if c == 1 else 0) + (a[2] if c != 2 else 0)
+			_shoot(sx + slot_x[o] * 0.9, slot_z[o] - 0.5, 0.0, dmg, c, pierce)
+			# Side shots thin out what comes on the lanes next to the squad
+			if a[3] > 0 and c == 0 and s == 0:
+				for side: float in [-1.0, 1.0]: _shoot(sx + slot_x[o] * 0.9, slot_z[o] - 0.5, side * rng.randf_range(2.0, 7.0), dmg * shots * 0.13, c, pierce)
 		events.append(["shot", sx, 0.0, c])
+
+func _shoot(x: float, z: float, vx: float, dmg: float, cls: int, pierce: int) -> void:
+	if bn >= 512: return
+	bx[bn] = x; bz[bn] = z; bpz[bn] = z; bvx[bn] = vx
+	bdmg[bn] = dmg; bkind[bn] = cls; bpierce[bn] = pierce; bfan[bn] = 0
+	bn += 1
 
 # --- Enemies ----------------------------------------------------------------
 
 func _move_enemies() -> void:
 	var reach := radius + 0.3
-	var push: float = 0.0 if halt.is_empty() else halt.push
+	var push: float = (3.0 if state == State.BOSS else 0.0) if halt.is_empty() else halt.push
 	var dams := things.filter(func(t): return t.kind == "ice").map(func(t): return t.z)
 	var i := 0
 	while i < en:
@@ -590,7 +657,7 @@ func _move_enemies() -> void:
 				x += (9.0 if right else -9.0) * DT
 		# Ice holds back the horde as well: it gathers behind the wall
 		for d: float in dams:
-			if epz[i] < d: z = minf(z, maxf(epz[i], d - 1.0 - (eoff[i] + 1.0) * 2.2))
+			if epz[i] < d: z = minf(z, maxf(epz[i], d - 1.0 - (eoff[i] + 1.0) * 3.5))
 		ex[i] = x; ez[i] = z
 		if not wagon.is_empty() and absf(z - wagon.z) < 1.2 and absf(x - wagon.x) < 1.15 and state < State.WON:
 			events.append(["clash", x, z, ty])
@@ -605,7 +672,7 @@ func _move_enemies() -> void:
 				slipped += 1
 				_kill(i)
 				kills += 1
-				hurt(E_HIT[ty])
+				_pay(E_HIT[ty])
 				continue
 		# Enemies that slip past cost as much as a clash
 		if z > reach + 0.4:
@@ -613,7 +680,7 @@ func _move_enemies() -> void:
 				events.append(["leak", x, z, ty])
 				slipped += 1
 				if not halt.is_empty(): _tear_banner(x, E_HIT[ty])
-				hurt(E_HIT[ty])
+				_pay(E_HIT[ty])
 			_kill(i)
 			continue
 		i += 1
@@ -644,6 +711,7 @@ func _damage(i: int, dmg: float) -> void:
 	eflash[i] = 1.0
 
 func _move_bullets() -> void:
+	var fire: float = arms()[4]
 	var i := 0
 	while i < bn:
 		var z := bz[i]
@@ -680,16 +748,24 @@ func _move_bullets() -> void:
 			var r1 := int(-nz)
 			while r <= r1:
 				var e := _find_enemy(x, -float(r) - 0.01)
-				if e >= 0:
-					if bkind[i] == Cls.MAGE:
-						_burst(ex[e], ez[e], bdmg[i])
-						dead = true
-					else:
-						_damage(e, bdmg[i])
-						bpierce[i] -= 1
-						if bpierce[i] < 0: dead = true
-					if dead: break
-				r += 1
+				if e < 0:
+					r += 1
+					continue
+				if bkind[i] == Cls.MAGE:
+					_burst(ex[e], ez[e], bdmg[i])
+					dead = true
+					break
+				# Whatever force is left after an enemy has fallen carries on to the next one
+				var left := bdmg[i] - ehp[e]
+				if fire > 0.0: _scorch(ex[e], ez[e], bdmg[i] * 0.3, fire)
+				_damage(e, bdmg[i])
+				if bpierce[i] > 0:
+					bpierce[i] -= 1
+					r += 1
+				elif left > 0.2: bdmg[i] = left
+				else:
+					dead = true
+					break
 		if dead:
 			bn -= 1
 			if i != bn:
@@ -705,7 +781,7 @@ func _move_bullets() -> void:
 		if ehp[i] <= 0.0:
 			events.append(["kill", ex[i], ez[i], ety[i]])
 			kills += 1
-			if state != State.BOSS and rng.randf() < (0.35 if ety[i] == 1 else 0.06):
+			if state != State.BOSS and rng.randf() < (0.2 if ety[i] == 1 else 0.015):
 				pickups.append({"x": ex[i], "z": ez[i]})
 			_kill(i)
 		else: i += 1
@@ -723,10 +799,20 @@ func _fan(i: int, t: Dictionary) -> void:
 
 func _burst(x: float, z: float, dmg: float) -> void:
 	events.append(["burst", x, z, null])
-	for i in en:
-		var dx := ex[i] - x
-		var dz := ez[i] - z
-		if dx * dx + dz * dz < 1.7: _damage(i, dmg)
+	_scorch(x, z, dmg * 0.7, 1.25)
+
+## Damage to everyone within reach (at most 2 m)
+func _scorch(x: float, z: float, dmg: float, reach: float) -> void:
+	var c := clampi(int((x + 5.0) * 2.0), 0, COLS - 1)
+	var w := ceili(reach * 2.0)
+	for r in range(maxi(0, int(-z - reach)), mini(ROWS, int(-z + reach) + 1)):
+		for cc in range(maxi(0, c - w), mini(COLS, c + w + 1)):
+			var i := _head[r * COLS + cc]
+			while i >= 0:
+				var dx := ex[i] - x
+				var dz := ez[i] - z
+				if dx * dx + dz * dz < reach * reach: _damage(i, dmg)
+				i = _link[i]
 
 func _hit_chest(c: Dictionary, dmg: float) -> void:
 	if c.hp <= 0.0: return
@@ -734,9 +820,9 @@ func _hit_chest(c: Dictionary, dmg: float) -> void:
 	c.hp -= dmg
 	c.flash = 1.0
 	if c.hp <= 0.0:
-		weapon += 1
+		_arm(c.x, c.z)
 		coins += 5.0 * mul_coin
-		events.append(["chest_open", c.x, c.z, WEAPONS[mini(weapon, WEAPONS.size() - 1)]])
+		events.append(["chest_open", c.x, c.z, null])
 		chests.erase(c)
 	elif ceili(c.hp / c.max * 5.0) < before:
 		events.append(["rune", c.x, c.z, null])
@@ -744,16 +830,12 @@ func _hit_chest(c: Dictionary, dmg: float) -> void:
 # --- Boss ------------------------------------------------------------------
 
 func _enter_boss() -> void:
-	state = State.BOSS
-	if level.builder:
-		# The climax of a hand-made level lies on the track itself
+	if level.boss_name == "":
 		_win()
 		return
+	state = State.BOSS
 	# The track stands still from here on, so everything left has to appear now
 	_spawn(INF)
-	if level.boss_name == "":
-		events.append(["finale", 0.0, -30.0, null])
-		return
 	# Right behind the great horde
 	var z := -46.0
 	for i in en: z = minf(z, ez[i] - 3.5)
@@ -782,9 +864,6 @@ func _win() -> void:
 	coins += level.reward * mul_coin
 
 func _boss() -> void:
-	if boss.is_empty():
-		if en == 0: _win()
-		return
 	boss.px = boss.x; boss.pz = boss.z
 	boss.flash = maxf(0.0, boss.flash - DT * 7.0)
 	boss.anim_t += DT
@@ -824,12 +903,12 @@ func _boss() -> void:
 				if k != gap: hazards.append({"id": uid(), "kind": 1, "x": (k - 1) * 3.1, "z": 0.0, "r": 1.5, "t": 1.7 * calm, "max": 1.7 * calm})
 		0:
 			_set_boss_anim("cast")
-			_summon(8 + int(8 * rage))
+			_summon(26 + int(26 * rage))
 	events.append(["warn", sx, 0.0, null])
 
 func _summon(n: int) -> void:
 	for k in n:
-		add_enemy(clampf(boss.x + rng.randf_range(-2.0, 2.0), -4.3, 4.3), boss.z + rng.randf_range(-2.5, 1.5), 0, level.enemy_hp)
+		add_enemy(clampf(boss.x + rng.randf_range(-2.0, 2.0), -4.3, 4.3), boss.z + rng.randf_range(-4.0, 1.5), 0, maxf(1.0, dps() * 0.02))
 
 func _hazards() -> void:
 	for i in range(hazards.size() - 1, -1, -1):

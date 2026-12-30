@@ -1,16 +1,16 @@
 [gd_resource type="Resource" script_class="LevelData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/level_data.gd" id="1_xsp1e"]
+[ext_resource type="Script" path="res://scripts/data/levels/march.gd" id="1_p6a7c"]
+[ext_resource type="Script" path="res://scripts/data/level_data.gd" id="2_dpay0"]
 
 [resource]
-script = ExtResource("1_xsp1e")
+script = ExtResource("2_dpay0")
 title = "Graveyard Gate"
-hint = "Shoot the cages open"
+hint = "Shoot the prison wagons open"
 level_seed = 100
-track = PackedStringArray("cage", "open", "cage", "rune", "cage", "chest", "cage", "rune", "open", "rune", "cage", "rune", "cage", "rune", "chest", "rune", "cage", "open", "cage", "rune", "cage", "rune", "cage", "chest", "cage", "rune", "open", "rune", "cage", "rune", "cage", "rune", "chest", "rune", "open", "cage")
-horde = 16
-finale = 150
-runners = 0.03
-captives = 1.0
-grace = 72.0
+builder = ExtResource("1_p6a7c")
+distance = 720.0
+specials = PackedStringArray("rune", "pen")
+runners = 0.02
+grace = 200.0
 reward = 60
