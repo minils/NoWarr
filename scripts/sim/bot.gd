@@ -15,31 +15,46 @@ static func steer(s: BattleSim) -> float:
 			if cost < best_cost:
 				best_cost = cost; best = x
 		return best
-	# 2. Dodge a sealed chest at the last moment
-	for c in s.chests:
-		if c.z > -4.5 and c.z < 1.0: return -signf(c.x) * 2.5
+	# 2. Dodge what is still in the way at the last moment
+	for c in s.chests + s.things:
+		var k: String = c.get("kind", "chest")
+		if c.z < -4.5 or c.z > 1.0 or k in ["cage", "bell", "altar", "crystal"]: continue
+		if k == "rune":
+			if absf(c.x - s.sx) > 6.0: continue
+			if s.lit(c) >= 3: return c.x
+		if absf(c.x - s.sx) < c.get("w", 0.9) + s.radius + 0.3: return -signf(c.x) * 3.0
+	var idle := _losses(s, 0.0)
 	# 3. Fetch recruits if the enemies can still be shot in time afterwards
 	for r in s.recruits:
+		if r.free or r.pen != 0: continue
 		var way: float = absf(r.x - s.sx) / MOVE
 		var eta: float = -r.z / BattleSim.SCROLL
-		if eta > -0.1 and eta < way + 0.5 and _losses(s, way * 2.0 + 0.3) - _losses(s, 0.0) <= r.n: return r.x
-	# 4. Stand in front of the closest danger: a column or a chest
-	var near := -30.0
-	var x := s.sx
-	for i in s.en:
-		if s.ez[i] < 0.0 and s.ez[i] > near: near = s.ez[i]
-	if near > -30.0:
+		if eta > -0.1 and eta < way + 0.5 and _losses(s, way * 2.0 + 0.3) - idle <= r.n: return r.x
+	# 4. Shoot things open while the enemies leave time for it
+	var best: Dictionary = {}
+	for t in s.chests + s.things:
+		if t.z < -BattleSim.RANGE + 1.0 or t.z > -2.0 or t.hp <= 0.0 or t.get("kind", "") == "crystal": continue
+		if s.state != BattleSim.State.RUN: continue
+		var need: float = t.hp / (s.dps() * 0.8) + absf(t.x - s.sx) / MOVE
+		var worth: int = {"cage": t.get("n", 1), "fence": 4, "altar": 4, "bell": 5, "pumpkin": 7, "portal": 7, "rune": 4}.get(t.get("kind", "chest"), 5)
+		if _losses(s, need) - idle > worth: continue
+		if t.get("kind", "") == "altar" and t.gift == "weapon" and s.weapon > 0: continue
+		if best.is_empty() or t.z > best.z + 1.0: best = t
+	if not best.is_empty(): return best.x
+	# 5. Stand where the closest enemies are
+	var top := 0.0
+	var x: float = s.boss.x if not s.boss.is_empty() else s.sx
+	var w := s.radius + 0.35
+	for k in 17:
+		var at := -4.0 + k * 0.5
 		var sum := 0.0
-		var n := 0
 		for i in s.en:
-			if s.ez[i] < 0.0 and s.ez[i] > near - 3.0: sum += s.ex[i]; n += 1
-		x = sum / n
-	for c in s.chests:
-		if c.z > -30.0 and c.z > near - 4.0: x = c.x
-	if near > -30.0 or not s.chests.is_empty(): return x
+			if s.ez[i] < 0.0 and s.ez[i] > -32.0 and absf(s.ex[i] - at) < w: sum += 1.0 / pow(3.0 - s.ez[i], 2.0)
+		sum *= 1.0 - absf(at - s.sx) * 0.03
+		if sum > top: top = sum; x = at
+	if top > 0.0: return x
 	for c in s.pickups:
 		if c.z > -9.0 and c.z < 0.0: return c.x
-	if not s.boss.is_empty(): return s.boss.x
 	return x
 
 const MOVE := 7.0

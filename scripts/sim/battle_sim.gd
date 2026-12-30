@@ -63,10 +63,12 @@ var ety := PackedInt32Array(); var eflash := PackedFloat32Array()
 # Projectiles
 var bn := 0
 var bx := PackedFloat32Array(); var bz := PackedFloat32Array(); var bpz := PackedFloat32Array()
+var bvx := PackedFloat32Array(); var bfan := PackedInt32Array()
 var bdmg := PackedFloat32Array(); var bkind := PackedInt32Array(); var bpierce := PackedInt32Array()
 
 var recruits: Array = []
 var chests: Array = []
+var things: Array = []             ## everything else that reacts to shots, see LevelData.SECTIONS
 var walls: Array = []
 var pickups: Array = []
 var hazards: Array = []
@@ -93,7 +95,8 @@ func _init(lv: LevelData, up: Dictionary = {}) -> void:
 	ety.resize(MAX_ENEMIES)
 	_link.resize(MAX_ENEMIES)
 	_head.resize(COLS * ROWS)
-	for a in [bx, bz, bpz, bdmg]: a.resize(512)
+	for a in [bx, bz, bpz, bdmg, bvx]: a.resize(512)
+	bfan.resize(512)
 	bkind.resize(512); bpierce.resize(512)
 	_reform()
 
@@ -123,6 +126,7 @@ func step() -> void:
 	_move_enemies(scroll)
 	_build_grid()
 	_move_bullets()
+	_open_things()
 	if state == State.BOSS: _boss()
 	_hazards()
 	if state == State.RUN and travelled >= length: _enter_boss()
@@ -136,7 +140,8 @@ func _spawn() -> void:
 		var z: float = -(q.d - travelled)
 		match q.t:
 			"enemy": add_enemy(q.x, z, q.ty, q.hp)
-			"recruit": recruits.append({"id": uid(), "x": q.x, "z": z, "cls": q.cls, "n": q.n})
+			"recruit": recruits.append({"id": uid(), "x": q.x, "z": z, "cls": q.cls, "n": q.n, "pen": q.get("pen", 0), "free": false})
+			"thing": things.append(q.merged({"id": uid(), "z": z, "max": q.hp, "flash": 0.0, "wait": 0.5}))
 			"chest": chests.append({"id": uid(), "x": q.x, "z": z, "hp": q.hp, "max": q.hp, "flash": 0.0})
 			"wall": walls.append({"id": uid(), "x0": q.x0, "x1": q.x1, "z": z, "len": q.len})
 			"coin": pickups.append({"x": q.x, "z": z})
@@ -164,6 +169,13 @@ func _move_things(dz: float) -> void:
 	for i in range(recruits.size() - 1, -1, -1):
 		var r: Dictionary = recruits[i]
 		r.z += dz
+		if r.get("free", false):
+			# Freed warriors run to the squad
+			r.z = move_toward(r.z, 0.0, 9.0 * DT)
+			r.x = move_toward(r.x, sx, 8.0 * DT)
+		elif r.get("pen", 0) != 0:
+			if r.z > 9.0: recruits.remove_at(i)
+			continue
 		if absf(r.z) < radius + 0.6 and absf(r.x - sx) < radius + 0.9 and state < State.WON:
 			gain(r.cls, r.n)
 			events.append(["recruit", r.x, r.z, r])
@@ -189,6 +201,99 @@ func _move_things(dz: float) -> void:
 			events.append(["coin", c.x, c.z, null])
 			pickups.remove_at(i)
 		elif c.z > 9.0: pickups.remove_at(i)
+
+	for i in range(things.size() - 1, -1, -1):
+		var t: Dictionary = things[i]
+		t.z += dz
+		t.flash = maxf(0.0, t.flash - DT * 6.0)
+		if t.kind == "portal" and t.z > -44.0 and t.z < -4.0 and state == State.RUN:
+			t.wait -= DT
+			if t.wait <= 0.0:
+				t.wait = t.every
+				add_enemy(t.x + rng.randf_range(-0.5, 0.5), t.z + 0.8, 0, level.enemy_hp)
+				events.append(["portal", t.x, t.z, null])
+		if t.z > -radius - 0.5 and t.z < 0.8 and absf(t.x - sx) < radius * 0.9 + t.w and state < State.WON:
+			_touch(t)
+			things.erase(t)
+		elif t.z > 9.0: things.remove_at(i)
+
+# --- Things to shoot at ------------------------------------------------------
+
+## Runes glowing on a stone, 0 to 6. Fewer than three cost warriors, more bring some.
+static func lit(t: Dictionary) -> int:
+	return clampi(int(6.0 * (1.0 - t.hp / t.max) + 0.001), 0, 6)
+
+func _hit_thing(t: Dictionary, dmg: float) -> void:
+	var before := ceili(t.hp / t.max * 6.0)
+	t.hp -= dmg
+	t.flash = 1.0
+	if t.hp > 0.0 and ceili(t.hp / t.max * 6.0) < before: events.append(["chip", t.x, t.z, t.kind])
+	if t.hp <= 0.0 and t.kind == "rune": events.append(["rune_full", t.x, t.z, null])
+
+## Opens everything that was shot to pieces. Loops because pumpkins set each other off.
+func _open_things() -> void:
+	var again := true
+	while again:
+		again = false
+		for t in things:
+			if t.hp > 0.0 or t.kind in ["rune", "crystal"]: continue
+			things.erase(t)
+			_open(t)
+			again = true
+			break
+
+func _open(t: Dictionary) -> void:
+	events.append([t.kind + "_open", t.x, t.z, t])
+	match t.kind:
+		"cage": _free(t.cls, t.n, t.x, t.z)
+		"fence":
+			for r in recruits:
+				if r.pen == t.pen: r.pen = 0; r.free = true
+		"pumpkin": _explode(t.x, t.z)
+		"bell":
+			for i in en:
+				if ez[i] > -44.0 and ez[i] < 0.0:
+					ez[i] = maxf(ez[i] - 9.0, -60.0)
+					_damage(i, 0.5)
+		"portal": coins += 4.0 * mul_coin
+		"altar":
+			if t.gift == "weapon": weapon += 1
+			else: _free(t.cls, t.n, t.x, t.z)
+			for o in things:
+				if o.kind == "altar" and o.pair == t.pair:
+					events.append(["altar_out", o.x, o.z, null])
+					things.erase(o)
+					break
+
+func _free(cls: int, n: int, x: float, z: float) -> void:
+	for k in n: recruits.append({"id": uid(), "x": x + (k - (n - 1) * 0.5) * 0.5, "z": z - (k % 2) * 0.5, "cls": cls, "n": 1, "pen": 0, "free": true})
+
+func _explode(x: float, z: float) -> void:
+	for i in en:
+		var dx := ex[i] - x
+		var dz := ez[i] - z
+		if dx * dx + dz * dz < 9.0: _damage(i, 9.0 * level.enemy_hp)
+	for o in things:
+		if o.kind != "rune" and o.kind != "crystal" and Vector2(o.x - x, o.z - z).length() < 3.0: o.hp -= 9.0 * level.enemy_hp
+
+## The squad runs into something that is still standing
+func _touch(t: Dictionary) -> void:
+	match t.kind:
+		"rune":
+			var k := lit(t)
+			var change: int = [-3, -2, -1, 1, 2, 3, 4][k] * t.n
+			events.append(["rune_good" if change > 0 else "rune_bad", t.x, t.z, change])
+			if change > 0: gain(Cls.ARCHER, change)
+			else: hurt(mini(-change, total() - 1))
+		"pumpkin":
+			_open(t)
+			hurt(maxi(2, total() / 6))
+		"fence", "portal":
+			events.append(["chest_crash", t.x, t.z, null])
+			for r in recruits:
+				if r.pen == t.get("pen", -1): r.pen = 0; r.free = true
+			hurt(maxi(4, total() / 4))
+		_: events.append(["shatter", t.x, t.z, t.kind])
 
 # --- Squad -----------------------------------------------------------------
 
@@ -262,7 +367,7 @@ func _fire() -> void:
 			bx[bn] = sx + slot_x[o] * 0.9
 			bz[bn] = slot_z[o] - 0.5; bpz[bn] = bz[bn]
 			bdmg[bn] = DAMAGE[c] * dmg * k / float(shots)
-			bkind[bn] = c
+			bkind[bn] = c; bvx[bn] = 0.0; bfan[bn] = 0
 			bpierce[bn] = (1 if c == 1 else 0) + (1 if weapon >= 2 and c != 2 else 0)
 			bn += 1
 		events.append(["shot", sx, 0.0, c])
@@ -337,7 +442,9 @@ func _move_bullets() -> void:
 		bpz[i] = z
 		var nz: float = z - SPEED[bkind[i]] * DT
 		var dead := nz < -RANGE
-		var x := bx[i]
+		var x := bx[i] + bvx[i] * DT
+		bx[i] = x
+		if absf(x) > 5.0: dead = true
 		for w in walls:
 			if x > w.x0 and x < w.x1 and nz < w.z and z > w.z - w.len:
 				dead = true
@@ -347,6 +454,15 @@ func _move_bullets() -> void:
 					_hit_chest(c, bdmg[i])
 					dead = true
 					break
+		if not dead:
+			for t in things:
+				if t.hp <= 0.0 or absf(t.x - x) > t.w or nz > t.z + 0.4 or z < t.z - 0.4: continue
+				if t.kind == "crystal":
+					if bfan[i] == 0: _fan(i, t)
+					continue
+				_hit_thing(t, bdmg[i])
+				dead = true
+				break
 		if not dead and not boss.is_empty() and boss.hp > 0.0 and absf(boss.x - x) < 1.5 and nz < boss.z + 0.8:
 			_hit_boss(bdmg[i], x)
 			dead = true
@@ -370,6 +486,7 @@ func _move_bullets() -> void:
 			bn -= 1
 			if i != bn:
 				bx[i] = bx[bn]; bz[i] = bz[bn]; bpz[i] = bpz[bn]
+				bvx[i] = bvx[bn]; bfan[i] = bfan[bn]
 				bdmg[i] = bdmg[bn]; bkind[i] = bkind[bn]; bpierce[i] = bpierce[bn]
 			continue
 		bz[i] = nz
@@ -384,6 +501,17 @@ func _move_bullets() -> void:
 				pickups.append({"x": ex[i], "z": ez[i]})
 			_kill(i)
 		else: i += 1
+
+## A crystal turns one projectile into three
+func _fan(i: int, t: Dictionary) -> void:
+	bfan[i] = 1
+	t.flash = 1.0
+	for s: float in [-1.0, 1.0]:
+		if bn >= 512: return
+		bx[bn] = bx[i]; bz[bn] = bz[i]; bpz[bn] = bz[i]; bdmg[bn] = bdmg[i] * 0.8
+		bkind[bn] = bkind[i]; bpierce[bn] = bpierce[i]; bfan[bn] = 1
+		bvx[bn] = s * rng.randf_range(2.0, 7.0)
+		bn += 1
 
 func _burst(x: float, z: float, dmg: float) -> void:
 	events.append(["burst", x, z, null])
@@ -409,9 +537,12 @@ func _hit_chest(c: Dictionary, dmg: float) -> void:
 
 func _enter_boss() -> void:
 	state = State.BOSS
-	boss = {"x": 0.0, "z": -46.0, "px": 0.0, "pz": -46.0, "hp": level.boss_hp, "max": level.boss_hp,
+	# Right behind the great horde
+	var z := -46.0
+	for i in en: z = minf(z, ez[i] - 3.5)
+	boss = {"x": 0.0, "z": z, "px": 0.0, "pz": z, "hp": level.boss_hp, "max": level.boss_hp,
 		"flash": 0.0, "anim": "walk", "anim_t": 0.0, "wait": 1.6, "n": 0}
-	events.append(["boss", 0.0, -46.0, level.boss_name])
+	events.append(["boss", 0.0, z, level.boss_name])
 
 func _set_boss_anim(a: String) -> void:
 	boss.anim = a
@@ -435,7 +566,7 @@ func _boss() -> void:
 	boss.flash = maxf(0.0, boss.flash - DT * 7.0)
 	boss.anim_t += DT
 	if boss.z < -19.0:
-		boss.z += 9.0 * DT
+		boss.z += (E_SPEED[0] if en > 12 else 9.0) * DT
 		return
 	boss.z += 0.25 * DT          # advances slowly: time pressure
 	if boss.z > -radius - 1.5:
@@ -455,6 +586,13 @@ func _boss() -> void:
 		hazards.append({"id": uid(), "kind": 1, "x": sx, "z": 0.0, "r": 1.25, "t": 1.35 * calm, "max": 1.35 * calm})
 		if rage > 0.5: hazards.append({"id": uid(), "kind": 1, "x": clampf(sx + (3.4 if sx < 0 else -3.4), -4, 4), "z": 0.0, "r": 1.0, "t": 1.8 * calm, "max": 1.8 * calm})
 		if boss.n % 3 == 0: _summon(6)
+	elif level.boss_kind == 2:
+		# Frost knight: ice across the whole track except for one gap
+		_set_boss_anim("slam")
+		var gap := rng.randi() % 3
+		for k in 3:
+			if k != gap: hazards.append({"id": uid(), "kind": 1, "x": (k - 1) * 3.1, "z": 0.0, "r": 1.5, "t": 1.7 * calm, "max": 1.7 * calm})
+		if boss.n % 3 == 0: _summon(7)
 	elif boss.n % 2 == 0:
 		_set_boss_anim("cast")
 		_summon(8 + int(8 * rage))

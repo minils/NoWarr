@@ -74,6 +74,7 @@ for k, m in enumerate((69, 73, 76)): s = pluck(m, .45); i = int(k * .055 * SR); 
 save("recruit", r)
 x = t(.3); save("burst", np.sin(2 * np.pi * (220 * x + 500 * x * x)) * np.exp(-x * 14) + .4 * lp(noise(.3), 9) * np.exp(-x * 16))
 x = t(1.1); save("blast", np.sin(2 * np.pi * (70 * x - 18 * x * x)) * np.exp(-x * 4.5) + 1.4 * lp(noise(1.1), 30) * np.exp(-x * 5))
+x = t(1.8); save("bell", sum(v * np.sin(2 * np.pi * 392 * f * x) * np.exp(-x * d) for f, v, d in ((.5, .6, 1.6), (1, 1, 2.2), (1.19, .7, 2.8), (1.5, .5, 3.4), (2, .6, 4), (2.74, .35, 6), (4.1, .2, 9))))
 x = t(1.8); save("horn", sum(np.sin(2 * np.pi * f * k * x) / k for f in (98, 146.8) for k in range(1, 7)) * np.minimum(1, x * 9) * np.minimum(1, (1.8 - x) * 3))
 save("click", pluck(81, .12))
 x = t(.35); save("warn", (np.sin(2 * np.pi * 311 * x) + np.sin(2 * np.pi * 329 * x)) * np.minimum(1, x * 60) * np.exp(-x * 7))

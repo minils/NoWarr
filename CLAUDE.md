@@ -7,6 +7,8 @@ Crowd shooter for Android and Linux, Godot 4.8 (GDScript, Compatibility renderer
 - UI texts: the English original in the code is the translation key, German lives in `locale/de.po`. Wrap formatted texts in `Ui.t()`; plain label and button texts are translated automatically. The tests fail if a translation is missing.
 - Stay distinct from "Total Battle": do not copy its look, names, texts or levels (no blue vs. red uniform figures, no light blue +1 walls, no numbered barrels).
 - Enemies and bosses keep their lane and never follow the player. Choosing the lane is the point of the game: every enemy that slips past costs as much as a clash, so hordes come as narrow columns and recruits wait on the other side.
+- Every two levels change the place, and nearly every level adds a new thing to shoot at (`LevelData.SECTIONS`, tracks in `tools/make_levels.gd`). A level takes 35 to 60 seconds: calm start, great horde with the boss right behind it at the end.
+- Things on the track show their state by their parts (bars, runes, candles), never by numbers.
 - Only use assets with a clear free license. List every asset in `assets/CREDITS.md`.
 - Game logic (`scripts/sim`) knows no nodes. The view (`scripts/view`) only reads state and `events`.
 

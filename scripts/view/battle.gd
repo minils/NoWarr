@@ -18,6 +18,9 @@ var blobs: MultiMeshInstance3D
 var dying: Array = []
 var camps := {}              ## id -> Node3D
 var chest_nodes := {}
+var thing_nodes := {}
+var masks: MultiMeshInstance3D          ## pumpkin heads on the harvest fields
+var _mask_buf := PackedFloat32Array()
 var wall_nodes := {}
 var hazard_nodes := {}
 var member_x := PackedFloat32Array()
@@ -39,14 +42,25 @@ var bar: ProgressBar
 var boss_box: VBoxContainer
 var boss_bar: ProgressBar
 var _msg_t := 0.0
+var _next_msg := ""
 var _blob_buf := PackedFloat32Array()
 var _bolt_buf := PackedFloat32Array()
 var _orb_buf := PackedFloat32Array()
 var _coin_buf := PackedFloat32Array()
 var _dungeon: ShaderMaterial
+var _halloween: ShaderMaterial
 
 const BLOBS := 800
 const COINS := 80
+const MASKS := 200
+## Skeletons look different at every place
+const FOES := [
+	{"tint": Color.WHITE, "rim_col": Color("8a3fd0"), "shade_col": Color("4c3a78")},
+	{"tint": Color("ffdcc0"), "rim_col": Color("d0603f"), "shade_col": Color("5a3a58")},
+	{"tint": Color("b4f0dc"), "rim_col": Color("20b0a0"), "shade_col": Color("23505e"), "glow_col": Color("30ffd0")},
+	{"tint": Color("e6d2a0"), "rim_col": Color("d07a20"), "shade_col": Color("5a4030"), "glow_col": Color("ff9a30")},
+	{"tint": Color("a8d8ff"), "rim_col": Color("60b8ff"), "shade_col": Color("34508a"), "glow_col": Color("60d8ff")},
+]
 
 func _ready() -> void:
 	level = load(SaveGame.level_path(SaveGame.current))
@@ -56,6 +70,7 @@ func _ready() -> void:
 	add_child(stage)
 	stage.setup(level.theme, level.level_seed)
 	_dungeon = Stage.atlas("dungeon", Color.WHITE, {"glow": 0.12})
+	_halloween = Stage.atlas("halloween", Color.WHITE, {"glow": 0.16})
 	Ui.apply_quality(get_viewport())
 	cam.keep_aspect = Camera3D.KEEP_WIDTH
 	cam.fov = 40
@@ -65,10 +80,10 @@ func _ready() -> void:
 	for id in ["archer", "knight", "mage"]:
 		var r := CrowdRenderer.new(id, id, 110, 0.5, warm)
 		add_child(r); heroes.append(r)
-	var cold := {"light_col": Color("f4f0ff"), "rim_col": Color("8a3fd0"), "shade_col": Color("4c3a78")}
+	var cold: Dictionary = FOES[level.theme].merged({"light_col": Color("f4f0ff")})
 	foes.append(CrowdRenderer.new("minion", "skeleton", BattleSim.MAX_ENEMIES, 0.5, cold))
 	foes.append(CrowdRenderer.new("brute", "skeleton", 160, 0.74, cold))
-	var fast := cold.duplicate(); fast.tint = Color("c79aff")
+	var fast := cold.duplicate(); fast.tint = cold.tint * Color("c79aff")
 	foes.append(CrowdRenderer.new("minion", "skeleton", 200, 0.46, fast))
 	for f in foes: add_child(f)
 	boss_view = CrowdRenderer.new("boss_mage" if level.boss_kind == 1 else "boss_knight", "skeleton", 1, 1.75, cold)
@@ -104,6 +119,9 @@ func _make_batches() -> void:
 	_orb_buf.resize(512 * 16)
 	coins = _batch(Stage.prop("d_coin"), Stage.atlas("dungeon", Color("ffe9b0"), {"glow": 0.45, "detail": 0.4}), COINS, false)
 	_coin_buf.resize(COINS * 12)
+	if level.theme == LevelData.Place.FIELDS:
+		masks = _batch(Stage.prop("b_pumpkin_orange_jackolantern"), Stage.atlas("halloween", Color("ffe0c0"), {"glow": 0.22, "detail": 0.5}), MASKS, false)
+		_mask_buf.resize(MASKS * 12)
 	var g := Gradient.new()
 	g.colors = [Color(0, 0, 0, 0.5), Color(0, 0, 0, 0.38), Color(0, 0, 0, 0)]
 	g.offsets = [0.0, 0.5, 1.0]
@@ -189,7 +207,9 @@ func _make_hud() -> void:
 	lbl_fps.offset_top = -30; lbl_fps.offset_left = 10
 	lbl_fps.visible = OS.is_debug_build()
 	root.add_child(lbl_fps)
-	if SaveGame.current == 1: _say(Ui.t("Tilt the phone\nto steer your squad") if SaveGame.tilt else Ui.t("Swipe to steer\nyour squad"), 4.0)
+	if level.hint != "": _say(Ui.t(level.hint), 3.4)
+	if SaveGame.current == 1: _say(Ui.t("Tilt the phone\nto steer your squad") if SaveGame.tilt else Ui.t("Swipe to steer\nyour squad"), 2.2)
+	if SaveGame.current == 1: _next_msg = level.hint
 
 func _say(text: String, secs := 1.8) -> void:
 	lbl_msg.text = text
@@ -292,6 +312,34 @@ func _consume() -> void:
 				sparks.emit(at + Vector3.UP * 0.4, 46, Ui.GOLD, 5.0, 0.16, 0.9)
 				_say(Ui.t(e[3]) + "!")
 			"chest_crash": fx.emit(at, 30, Color("9a6a3a"), 4.5, 0.2, 0.7); _shake = 0.35
+			"chip": fx.emit(at + Vector3.UP * 0.6, 5, _thing_color(e[3]), 2.6, 0.13, 0.5)
+			"cage_open", "fence_open", "shatter":
+				fx.emit(at + Vector3.UP * 0.5, 26, _thing_color("cage" if e[0] == "cage_open" else "fence"), 4.6, 0.17, 0.8)
+				sparks.emit(at + Vector3.UP, 16, Ui.GOLD, 4.0, 0.14, 0.7)
+			"rune_full": sparks.emit(at + Vector3.UP * 1.4, 30, Ui.GOLD, 4.5, 0.16, 0.8)
+			"rune_good":
+				sparks.emit(at + Vector3.UP, 50, Ui.GOLD, 5.5, 0.17, 1.0)
+				_say(Ui.t("+%d warriors!") % e[3], 1.4)
+			"rune_bad":
+				sparks.emit(at + Vector3.UP, 40, Color("ff4a3a"), 5.0, 0.17, 0.8)
+				_say(Ui.t("Charge it fully!"), 1.6); _shake = 0.3
+			"pumpkin_open":
+				sparks.emit(at + Vector3.UP * 0.6, 90, Color("ff8a28"), 8.0, 0.26, 0.8, 6.0)
+				fx.emit(at + Vector3.UP * 0.6, 34, Color("f08a28"), 7.0, 0.24, 0.9)
+				_shake = 0.4
+			"bell_open":
+				for k in 40:
+					var a := k * TAU / 40.0
+					sparks.emit(at + Vector3(cos(a) * 2.5, 0.8, sin(a) * 2.5), 1, Ui.GOLD, 3.0, 0.2, 0.7, 3.0)
+				_shake = 0.3
+			"portal": sparks.emit(at + Vector3.UP, 5, Color("b070ff"), 2.6, 0.15, 0.4, 2.0)
+			"portal_open":
+				sparks.emit(at + Vector3.UP * 1.4, 60, Color("b070ff"), 6.0, 0.2, 0.9)
+				fx.emit(at + Vector3.UP, 20, Color("8c84a8"), 4.5, 0.2, 0.8)
+			"altar_open":
+				sparks.emit(at + Vector3.UP, 46, Ui.GOLD, 5.0, 0.16, 0.9)
+				if e[3].gift == "weapon": _say(Ui.t(BattleSim.WEAPONS[mini(sim.weapon, BattleSim.WEAPONS.size() - 1)]) + "!")
+			"altar_out": sparks.emit(at + Vector3.UP * 0.5, 14, Color("50c8b8"), 2.0, 0.16, 0.8, -2.0)
 			"boss":
 				boss_box.visible = true
 				_say(Ui.t(e[3]), 2.4)
@@ -303,6 +351,15 @@ func _consume() -> void:
 					for k in 9: sparks.emit(Vector3(e[1], 0.2, -k * 1.8 + 1.0), 6, Color("c79aff"), 4.0, 0.2, 0.6)
 			"boss_dead": sparks.emit(at + Vector3.UP * 2.0, 120, Color("e6d4ff"), 7.0, 0.24, 1.3); _shake = 0.6
 	sim.events.clear()
+
+func _thing_color(kind: String) -> Color:
+	match kind:
+		"cage": return ThingView.BARS[level.theme]
+		"pumpkin": return Color("f08a28")
+		"fence": return Color("8a6a4a")
+		"bell": return Ui.GOLD
+		"rune": return Color("ffd36a")
+	return Color("9a94b0")
 
 func _blob(n: int, x: float, z: float, s: float) -> int:
 	if n >= BLOBS: return n
@@ -337,29 +394,62 @@ func _draw_world(a: float, dt: float) -> void:
 		var x := px + member_x[k]
 		h.add(x, 0.0, member_z[k], anim, float(k * 5 % 13), 0.0, 1.0 if won else -1.0)
 		nb = _blob(nb, x, member_z[k], 0.95)
-	# Recruits at the campfire
+	# Recruits: at a campfire, locked behind a fence or running to the squad
+	var waiting := []
 	for r in s.recruits:
 		var z: float = r.z + off
 		var h := heroes[r.cls]
+		if r.free or r.pen != 0:
+			h.add(r.x, 0.0, z, h.anims["run" if r.free else "cheer"], r.id * 3.0)
+			nb = _blob(nb, r.x, z, 0.95)
+			continue
+		waiting.append(r)
 		for k in r.n:
 			var x: float = r.x + (0.0 if r.n == 1 else (k - 0.5) * 0.8)
 			h.add(x, 0.0, z, h.anims["cheer"], x * 3.0)
 			nb = _blob(nb, x, z, 0.95)
 		if not camps.has(r.id): camps[r.id] = _make_camp(r)
 		camps[r.id].position = Vector3(r.x, 0, z)
-	_prune(camps, s.recruits)
+	_prune(camps, waiting)
+	for t in s.things:
+		if not thing_nodes.has(t.id):
+			thing_nodes[t.id] = ThingView.new(t, level.theme, _dungeon, _halloween)
+			add_child(thing_nodes[t.id])
+		var z: float = t.z + off
+		thing_nodes[t.id].position = Vector3(t.x, 0, z)
+		thing_nodes[t.id].show_state(t, dt)
+		if t.kind == "cage" or (t.kind == "altar" and t.gift == "warriors"):
+			var h := heroes[t.cls]
+			for k in t.n:
+				var r: float = 0.0 if t.n == 1 else 0.36 + 0.05 * t.n
+				h.add(t.x + cos(k * TAU / t.n + 0.5) * r, 0.0 if t.kind == "cage" else 0.42, z + sin(k * TAU / t.n + 0.5) * r * 0.8, h.anims.cheer, t.id * 3.0 + k * 5.0)
+		if t.kind in ["cage", "rune", "pumpkin"]: nb = _blob(nb, t.x, z, 2.8)
+	_prune(thing_nodes, s.things)
 	for h in heroes: h.finish()
 	# Enemies
 	for f in foes: f.begin()
 	var w0: Vector2i = foes[0].anims.walk
 	var w1: Vector2i = foes[1].anims.walk
 	var w2: Vector2i = foes[2].anims.run
+	var heads := 0
 	for i in s.en:
 		var x := lerpf(s.epx[i], s.ex[i], a)
 		var z := lerpf(s.epz[i], s.ez[i], a)
 		var ty := s.ety[i]
 		foes[ty].add(x, 0.0, z, w0 if ty == 0 else (w1 if ty == 1 else w2), (s.eoff[i] + 1.0) * 12.0, s.eflash[i])
 		if z > -34.0: nb = _blob(nb, x, z, 1.3 if ty == 1 else 0.9)
+		if masks and heads < MASKS and ty != 2:
+			# Pumpkin instead of a skull, nodding a little
+			var o := heads * 12
+			var k := 0.62 if ty == 1 else 0.42
+			var nod := sin(Time.get_ticks_msec() * 0.008 + s.eoff[i] * 9.0) * 0.18
+			_mask_buf[o] = k * cos(nod); _mask_buf[o + 1] = -k * sin(nod); _mask_buf[o + 3] = x
+			_mask_buf[o + 4] = k * sin(nod); _mask_buf[o + 5] = k * cos(nod); _mask_buf[o + 7] = 1.0 if ty == 1 else 0.66
+			_mask_buf[o + 10] = k; _mask_buf[o + 11] = z + 0.05
+			heads += 1
+	if masks:
+		if heads > 0: masks.multimesh.buffer = _mask_buf
+		masks.multimesh.visible_instance_count = heads
 	for i in range(dying.size() - 1, -1, -1):
 		var d: Array = dying[i]
 		d[3] += dt
@@ -419,12 +509,14 @@ func _draw_world(a: float, dt: float) -> void:
 		lbl_count[c].visible = s.count[c] > 0
 		lbl_count[c].text = "%s %d" % [Ui.t(Ui.CLS_NAME[c]), s.count[c]]
 	_msg_t -= dt
+	if _msg_t < -0.2 and _next_msg != "":
+		_say(Ui.t(_next_msg), 3.0)
+		_next_msg = ""
 	lbl_msg.modulate.a = clampf(_msg_t * 3.0, 0.0, 1.0)
 	if lbl_fps.visible: lbl_fps.text = "%d FPS  %d enemies" % [Engine.get_frames_per_second(), s.en]
 
 ## Removes nodes whose entry has disappeared from the simulation.
 func _prune(nodes: Dictionary, alive: Array) -> void:
-	if nodes.size() == alive.size(): return
 	for k in nodes.keys():
 		var found := false
 		for x in alive:

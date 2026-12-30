@@ -60,7 +60,8 @@ func _run() -> void:
 	for n in ["gravestone", "gravemarker_A", "gravemarker_B", "grave_A", "grave_B", "grave_A_destroyed", "crypt", "shrine_candles",
 			"tree_dead_large", "tree_dead_medium", "tree_dead_small", "post_lantern", "post_skull", "fence", "fence_broken", "fence_pillar",
 			"ribcage", "skull", "skull_candle", "bone_A", "coffin", "arch", "lantern_standing", "pumpkin_orange_jackolantern",
-			"tree_pine_orange_large", "tree_pine_orange_medium", "tree_pine_yellow_large", "tree_pine_yellow_medium"]:
+			"tree_pine_orange_large", "tree_pine_orange_medium", "tree_pine_yellow_large", "tree_pine_yellow_medium",
+			"pumpkin_orange", "pumpkin_yellow", "pumpkin_orange_small", "pumpkin_yellow_jackolantern", "fence_gate", "shrine", "arch_gate", "plaque"]:
 		_prop("b_" + n, hal + n + ".gltf")
 	quit()
 

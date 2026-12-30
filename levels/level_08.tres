@@ -4,19 +4,18 @@
 
 [resource]
 script = ExtResource("1_kjwko")
-title = "Hall of Bones"
-theme = 2
+title = "Hall of Ice"
+hint = "Find the gap in the ice"
+theme = 4
 level_seed = 219
-slots = 20
-horde = 28
-horde_growth = 2.1
+track = PackedStringArray("cage", "crystal", "portal", "cage", "bell", "chest", "crystal", "narrow", "cage")
+horde = 22
+finale = 235
 enemy_hp = 1.7
 brutes = 0.06
 runners = 0.12
-recruits = 1.6
-chests = 3
-dividers = 2
-narrows = 2
+captives = 2.6
+boss_kind = 2
 boss_name = "Bone Lord Brakk"
-boss_hp = 4600.0
+boss_hp = 1500.0
 reward = 180

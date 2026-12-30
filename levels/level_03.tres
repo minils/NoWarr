@@ -4,20 +4,18 @@
 
 [resource]
 script = ExtResource("1_r0qmw")
-title = "Misty Path"
+title = "Pumpkin Field"
+hint = "Pumpkins blow up the horde"
+theme = 3
 level_seed = 134
-slots = 16
-horde = 23
-horde_growth = 1.8
-enemy_hp = 1.1
+track = PackedStringArray("cage", "cage", "pumpkin", "rune", "pumpkin", "chest", "pumpkin", "cage")
+finale = 115
+enemy_hp = 1.05
 brutes = 0.02
-runners = 0.07
-recruits = 1.5
-chests = 2
-dividers = 1
-narrows = 1
+runners = 0.06
+captives = 2.9
 boss_kind = 1
 boss_name = "Necromancer Velka"
-boss_hp = 1300.0
+boss_hp = 650.0
 boss_calm = 1.1
 reward = 85

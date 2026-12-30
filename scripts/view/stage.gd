@@ -14,9 +14,19 @@ const LOOK := [
 	{"high": Color("06151c"), "fog": Color("14505a"), "sun": Color("8fe8da"), "amb": Color("5f98a4"), "moon": Color("8ffff0"),
 		"path": "crypt", "path_tint": Color("b4e0e4"), "side_tint": Color("2a5a5c"), "tint": Color("a9cfd0"), "hex": Color("8fc0b8"),
 		"wet": 0.8, "torch": Color("38e0c0"), "torch_pos": Vector4(5.4, 1.1, -3.6, -3.6)},
+	{"high": Color("1d3350"), "fog": Color("b5713e"), "sun": Color("ffd28a"), "amb": Color("9c8a94"), "moon": Color("ffc060"),
+		"path": "fields", "path_tint": Color("dcae8c"), "side_tint": Color("d09a4a"), "tint": Color("ffe6c4"), "hex": Color("e0b060"),
+		"wet": 0.1, "torch": Color("ffa040"), "torch_pos": Vector4(6.0, 1.6, -4.0, -12.0)},
+	{"high": Color("0a1a3e"), "fog": Color("6f9cc8"), "sun": Color("dcecff"), "amb": Color("8aa6d8"), "moon": Color("f2f8ff"),
+		"path": "graveyard", "path_tint": Color("b8cdf0"), "side_tint": Color("cfe0fa"), "tint": Color("bcd0ee"), "hex": Color("8fb0c8"),
+		"wet": 0.7, "torch": Color("58b8ff"), "torch_pos": Vector4(5.9, 1.5, -4.0, -12.0)},
 ]
-const GRASS := [[Color("4f8a62"), Color("6f9f5a")], [Color("c98a3e"), Color("9a8a44")], [Color("2f8f84"), Color("49b89a")]]
-const FLAME_Y := [1.5, 2.0, 0.75]
+const GRASS := [[Color("4f8a62"), Color("6f9f5a")], [Color("c98a3e"), Color("9a8a44")], [Color("2f8f84"), Color("49b89a")],
+	[Color("d8a040"), Color("c07a30")], [Color("a8c4dc"), Color("dcecf8")]]
+const FLAME_Y := [1.5, 2.0, 0.75, 1.5, 1.5]
+
+const WILD := [0, 3, 4]      ## places with open ground beside the track
+const TUFTS := [130, 60, 34, 170, 60]
 
 var theme := 0
 var chunks: Array[Node3D] = []
@@ -101,13 +111,15 @@ func setup(th: int, rng_seed: int) -> void:
 	var solid := torch.merged({"ground_ao": 1.0})
 	var plants := solid.merged({"sway": 0.035, "detail_scale": 0.3})
 	var ground := torch.merged({"path_tex": tex("ground_%s.jpg" % look.path), "path_nrm": tex("ground_%s_n.jpg" % look.path),
-		"side_tex": tex("ground_forest.jpg"), "noise_tex": tex("noise.png"), "path_tint": look.path_tint, "side_tint": look.side_tint, "wet": look.wet,
-		"path_half": 5.3 if th == 0 else 40.0})
+		"side_tex": tex("ground_snow.jpg" if th == LevelData.Place.FROST else "ground_forest.jpg"), "noise_tex": tex("noise.png"), "path_tint": look.path_tint, "side_tint": look.side_tint, "wet": look.wet,
+		"path_half": 5.3 if th in WILD else 40.0, "creep": 0.8 if th == LevelData.Place.FROST else 0.0})
 	var ground_shader := preload("res://shaders/ground.gdshader")
 	var mats := {"d": atlas("dungeon", look.tint, solid), "h": atlas("hexagon", look.hex, plants), "b": atlas("halloween", look.tint, plants),
 		"grass": material(preload("res://shaders/foliage.gdshader"), torch), "float": atlas("dungeon", look.tint, {"bob": 0.35}),
-		"crystal": atlas("halloween", Color("40e8d0"), {"bob": 0.35, "glow": 0.6}),
+		"crystal": atlas("halloween", Color("40e8d0"), {"bob": 0.35, "glow": 0.6}) if th != LevelData.Place.FROST else atlas("halloween", Color("90d8ff"), {"glow": 0.5}),
 		"ground": material(ground_shader, ground), "side": material(ground_shader, ground.merged({"path_half": -40.0}, true))}
+	if th == LevelData.Place.FROST:
+		for k in ["d", "h", "b"]: mats[k].set_shader_parameter("snow", 0.95)
 	for i in COUNT:
 		var c := _make_chunk(rng, mats)
 		c.position.z = -i * CHUNK
@@ -115,7 +127,7 @@ func setup(th: int, rng_seed: int) -> void:
 		chunks.append(c)
 	var sky := QuadMesh.new(); sky.size = Vector2(150, 50)
 	var back := _mi(sky, material(preload("res://shaders/backdrop.gdshader"), {"low": look.fog, "high": look.high, "moon_col": look.moon,
-		"noise_tex": tex("noise.png"), "moon": Vector2(0.462, 0.475)}))
+		"noise_tex": tex("noise.png"), "moon": Vector2(0.462, 0.475), "aurora": 1.0 if th == LevelData.Place.FROST else 0.0}))
 	back.position = Vector3(0, 14, -92)
 	add_child(back)
 	_ambience()
@@ -145,6 +157,18 @@ func _ambience() -> void:
 				_drift(6, side, {"shape": 3, "col": Color("8ffff0"), "col2": Color("a0c8ff"), "size": 0.95, "vel": Vector3(0, 0.45, 0)}, false)
 				_drift(12, side, {"shape": 2, "col": Color("2f9a98"), "col2": Color("3a7fa0"), "size": 4.2, "strength": 0.4, "vel": Vector3(0.15, 0.05, 0)}, false)
 			Ambience.flyers(self, 12, AABB(Vector3(-20, 3.0, -46), Vector3(40, 5, 32)), {"col": Color("06201f"), "speed": 6.5, "flap": 16.0, "size": 0.7})
+
+		3:
+			_drift(70, all, {"col": Color("ffd070"), "col2": Color("ffa040"), "size": 0.14, "sway": Vector3(1.0, 0.5, 1.0), "vel": Vector3(0.5, 0.05, 0)})
+			_drift(80, all, {"shape": 1, "col": Color("d8602a"), "col2": Color("e8b83a"), "size": 0.16, "vel": Vector3(-1.8, -0.6, 0.4)}, false)
+			for side: AABB in sides:
+				_drift(9, side, {"shape": 2, "col": Color("ffc890"), "col2": Color("e8a070"), "size": 3.8, "strength": 0.24, "vel": Vector3(0.3, 0, 0)}, false)
+			Ambience.flyers(self, 14, AABB(Vector3(-24, 4.5, -46), Vector3(48, 5, 34)), {"col": Color("241420"), "speed": 4.5, "flap": 8.0, "size": 0.85})
+		4:
+			_drift(260, AABB(Vector3(-13, 0.0, -46), Vector3(26, 9, 54)), {"col": Color("ffffff"), "col2": Color("cfe6ff"), "size": 0.13, "sway": Vector3(0.7, 0.1, 0.5), "vel": Vector3(-0.8, -1.7, 0.4)})
+			for side: AABB in sides:
+				_drift(12, side, {"shape": 2, "col": Color("e8f4ff"), "col2": Color("b8d8ff"), "size": 4.2, "strength": 0.38, "vel": Vector3(-0.9, 0, 0)}, false)
+			Ambience.flyers(self, 7, AABB(Vector3(-16, 6.0, -48), Vector3(32, 3, 24)), {"col": Color("e8f2ff"), "circle": true, "speed": 3.5, "flap": 5.0, "size": 0.9})
 
 func _drift(count: int, area: AABB, params: Dictionary, glow := true) -> void:
 	_drifts.append(Ambience.drift(self, count, area, params, glow))
@@ -210,7 +234,37 @@ func _make_chunk(rng: RandomNumberGenerator, mats: Dictionary) -> Node3D:
 					var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * h)
 					tools.crystal.append_from(prism, 0, Transform3D(b, at))
 					tools.crystal.append_from(prism, 0, Transform3D(b * Basis(Vector3.RIGHT, PI), at - Vector3.UP * h))
-		var f := flame(0.85) if theme < 2 else flame(0.5, Color(.7, 1, .9), Color(.05, .7, .6))
+			3:
+				# Harvest fields: wooden fences, rows of pumpkins, shocks of corn and autumn trees
+				for k in 5:
+					if rng.randf() < 0.85: put.call(any.call(["b_fence", "b_fence", "b_fence_broken"]), s * 6.1, -0.05, -k * 3.2 - 1.6, PI / 2, 0.75)
+				for k in 11:
+					put.call(any.call(["b_pumpkin_orange", "b_pumpkin_orange", "b_pumpkin_yellow", "b_pumpkin_orange_small", "b_pumpkin_orange_jackolantern"]),
+						s * (7.2 + (k % 3) * 1.35 + rng.randf_range(-0.25, 0.25)), -0.05, -(k + rng.randf()) * 1.4, rng.randf() * TAU, rng.randf_range(0.8, 1.45))
+				for k in 2:
+					put.call("h_building_grain", s * rng.randf_range(12.0, 15.5), 0.1, -k * 8.0 - 4.0, rng.randf() * TAU, 2.6)
+				for k in 3:
+					put.call(any.call(["b_tree_pine_orange_large", "b_tree_pine_yellow_large", "b_tree_pine_orange_medium", "b_tree_dead_large"]),
+						s * rng.randf_range(11.0, 18.0), 0.0, -k * 5.3 - rng.randf_range(0, 5), rng.randf() * TAU, rng.randf_range(0.8, 1.15))
+				if rng.randf() < 0.5: put.call("b_post_skull", s * 6.9, 0.0, -rng.randf_range(6, 10), rng.randf_range(-0.5, 0.5) - s * 0.6, 0.85)
+				if rng.randf() < 0.2: put.call("h_windmill", s * 14.0, 0.0, -9.0, -s * 0.7, 4.2)
+				put.call("d_torch_lit", s * torch.x, FLAME_Y[3] - 0.75, torch_z, 0.0, 1.0)
+			4:
+				# Frost pass: snowy firs, boulders, ice shards and mountains close by
+				for k in 4:
+					put.call(any.call(["h_rock_single_A", "h_rock_single_C"]), s * rng.randf_range(6.3, 7.6), -0.1, -k * 4.0 - rng.randf_range(0, 3), rng.randf() * TAU, rng.randf_range(2.2, 3.8))
+				for k in 7:
+					put.call(any.call(["h_trees_A_medium", "h_trees_B_medium", "h_trees_A_large", "h_tree_single_A"]), s * rng.randf_range(8.5, 15.0), 0.0, -k * 2.3 - rng.randf_range(0, 2), rng.randf() * TAU, rng.randf_range(2.6, 4.4))
+				put.call(any.call(["h_mountain_A", "h_mountain_C"]), s * rng.randf_range(16.0, 20.0), 0.0, -8.0, rng.randf() * TAU, rng.randf_range(4.0, 6.0))
+				if rng.randf() < 0.5: put.call(any.call(["d_pillar", "d_wall_broken", "b_ribcage"]), s * 7.4, -0.4, -rng.randf_range(5, 11), rng.randf() * TAU, 0.75)
+				tools.crystal = tools.get("crystal", null)
+				if tools.crystal == null: tools.crystal = SurfaceTool.new(); tools.crystal.begin(Mesh.PRIMITIVE_TRIANGLES)
+				var shard := PrismMesh.new(); shard.size = Vector3(0.5, 1.6, 0.5)
+				for k in 5:
+					var at := Vector3(s * rng.randf_range(5.6, 7.2), 0.4, (-7.0 if k < 3 else -14.0) + rng.randf_range(-0.8, 0.8))
+					tools.crystal.append_from(shard, 0, Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.4, 0.4), rng.randf() * TAU, rng.randf_range(-0.4, 0.4))).scaled(Vector3.ONE * rng.randf_range(0.6, 1.3)), at))
+				put.call("d_torch_lit", s * torch.x, FLAME_Y[4] - 0.75, torch_z, 0.0, 1.0)
+		var f := flame(0.85) if theme in [0, 1, 3] else flame(0.85, Color(.85, .95, 1), Color(.15, .5, 1)) if theme == 4 else flame(0.5, Color(.7, 1, .9), Color(.05, .7, .6))
 		f.position = Vector3(s * torch.x, FLAME_Y[theme], torch_z)
 		node.add_child(f)
 	for key in tools:
@@ -218,7 +272,7 @@ func _make_chunk(rng: RandomNumberGenerator, mats: Dictionary) -> Node3D:
 		if SaveGame.fancy and key != "crystal": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		node.add_child(mi)
 	node.add_child(_mi(_grass(rng), mats.grass))
-	if theme == 0: node.add_child(_mi(_ground(-32, 32, 0.0), mats.ground))
+	if theme in WILD: node.add_child(_mi(_ground(-32, 32, 0.0), mats.ground))
 	else: node.add_child(_mi(_ground(-6.4, 6.4, 0.0), mats.ground))
 	if theme == 1:
 		node.add_child(_mi(_ground(-32, -6, -3.0), mats.side))
@@ -243,9 +297,9 @@ func _ground(x0: float, x1: float, y: float) -> ArrayMesh:
 
 func _grass(rng: RandomNumberGenerator) -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var tufts: int = [130, 60, 34][theme] if SaveGame.fancy else 24
+	var tufts: int = TUFTS[theme] if SaveGame.fancy else 24
 	for i in tufts:
-		var x := rng.randf_range(4.7, 6.2) if theme > 0 or rng.randf() < 0.6 else rng.randf_range(6.3, 11.0)
+		var x := rng.randf_range(4.7, 6.2) if not theme in WILD or rng.randf() < 0.6 else rng.randf_range(6.3, 11.0)
 		var at := Vector3(x if i % 2 == 0 else -x, 0.0, -rng.randf() * CHUNK)
 		var col: Color = GRASS[theme][0].lerp(GRASS[theme][1], rng.randf())
 		var h := rng.randf_range(0.28, 0.62) * (1.3 if x > 6.2 else 0.8)

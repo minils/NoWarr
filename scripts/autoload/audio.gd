@@ -6,6 +6,9 @@ const SFX := {
 	"recruit": ["recruit", -4.0, 0.05], "coin": ["coin", -10.0, 0.05], "rune": ["rune", -7.0, 0.05],
 	"chest_open": ["weapon_change", -2.0, 0.1], "chest_crash": ["break", -2.0, 0.1], "burst": ["burst", -13.0, 0.09],
 	"blast": ["blast", -3.0, 0.1], "boss": ["horn", -2.0, 1.0], "boss_dead": ["blast", 0.0, 0.2],
+	"chip": ["bone", -9.0, 0.06], "cage_open": ["break", -3.0, 0.06], "fence_open": ["break", -1.0, 0.1], "shatter": ["break", -6.0, 0.1],
+	"rune_full": ["rune", 0.0, 0.1], "rune_good": ["recruit", 0.0, 0.1], "rune_bad": ["enemy_hurt", 0.0, 0.1], "pumpkin_open": ["blast", -1.0, 0.1],
+	"bell_open": ["bell", -1.0, 0.2], "portal": ["burst", -14.0, 0.2], "portal_open": ["blast", -5.0, 0.1], "altar_open": ["weapon_change", -2.0, 0.1],
 	"win": ["win", -3.0, 1.0], "lost": ["lose", -3.0, 1.0], "click": ["click", -8.0, 0.03], "warn": ["warn", -9.0, 0.2],
 }
 var _streams := {}

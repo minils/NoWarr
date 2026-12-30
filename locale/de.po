@@ -157,23 +157,14 @@ msgstr "Der Namenlose König"
 msgid "Raven Master Quill"
 msgstr "Rabenmeister Quill"
 
-msgid "Wick Priest Yarn"
-msgstr "Dochtpriester Yarn"
-
 msgid "Bone Lord Brakk"
 msgstr "Knochenfürst Brakk"
-
-msgid "Hall of Bones"
-msgstr "Halle der Knochen"
 
 msgid "Necromancer Velka"
 msgstr "Nekromantin Velka"
 
 msgid "Deepcaller Ysh"
 msgstr "Tiefenruferin Ysh"
-
-msgid "Crumbled Wall"
-msgstr "Zerfallene Mauer"
 
 msgid "Sunken Crypt"
 msgstr "Versunkene Gruft"
@@ -205,12 +196,6 @@ msgstr "Stille Gräber"
 msgid "Graveyard Gate"
 msgstr "Friedhofstor"
 
-msgid "Candle Passage"
-msgstr "Kerzengang"
-
-msgid "Misty Path"
-msgstr "Nebelpfad"
-
 msgid "Graphics"
 msgstr "Grafik"
 
@@ -222,3 +207,54 @@ msgstr "Niedrig"
 
 msgid "Let none slip past!"
 msgstr "Lass keinen durch!"
+
+msgid "Pumpkin Field"
+msgstr "Kürbisfeld"
+
+msgid "Harvest Road"
+msgstr "Ernteweg"
+
+msgid "Frost Pass"
+msgstr "Frostpass"
+
+msgid "Hall of Ice"
+msgstr "Halle aus Eis"
+
+msgid "Frost Knight Hakon"
+msgstr "Frostritter Hakon"
+
+msgid "Shoot the cages open"
+msgstr "Schieß die Käfige auf"
+
+msgid "Charge the rune stones"
+msgstr "Lade die Runensteine auf"
+
+msgid "Pumpkins blow up the horde"
+msgstr "Kürbisse sprengen die Horde"
+
+msgid "Shoot down the fences"
+msgstr "Schieß die Zäune nieder"
+
+msgid "The bell throws the horde back"
+msgstr "Die Glocke wirft die Horde zurück"
+
+msgid "Close the portals quickly"
+msgstr "Schließ schnell die Portale"
+
+msgid "Shoot through the crystals"
+msgstr "Schieß durch die Kristalle"
+
+msgid "Find the gap in the ice"
+msgstr "Finde die Lücke im Eis"
+
+msgid "Two altars, but only one gift"
+msgstr "Zwei Altäre, aber nur ein Geschenk"
+
+msgid "Everything you have learned"
+msgstr "Alles, was du gelernt hast"
+
+msgid "+%d warriors!"
+msgstr "+%d Krieger!"
+
+msgid "Charge it fully!"
+msgstr "Ganz aufladen!"

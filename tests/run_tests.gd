@@ -11,7 +11,8 @@ func ok(cond: bool, what: String) -> void:
 
 func empty_level() -> LevelData:
 	var l := LevelData.new()
-	l.slots = 30; l.horde = 0; l.horde_growth = 0; l.recruits = 0; l.chests = 0; l.boss_hp = 5
+	for i in 30: l.track.append("open")
+	l.finale = 0; l.boss_hp = 5
 	return l
 
 func sim(up := {}) -> BattleSim:
@@ -24,6 +25,7 @@ func run(s: BattleSim, seconds: float) -> void:
 
 func _initialize() -> void:
 	_units()
+	_things()
 	_save()
 	_tilt()
 	_translations()
@@ -34,10 +36,10 @@ func _initialize() -> void:
 func _units() -> void:
 	var s := sim()
 	ok(s.total() == 1, "Start with one warrior")
-	s.recruits.append({"id": 1, "x": 0.0, "z": -3.0, "cls": 0, "n": 1})
+	s.recruits.append({"id": 1, "x": 0.0, "z": -3.0, "cls": 0, "n": 1, "pen": 0, "free": false})
 	run(s, 1.0)
 	ok(s.total() == 2 and s.recruits.is_empty(), "+1 adds a warrior")
-	s = sim(); s.recruits.append({"id": 1, "x": 4.0, "z": -3.0, "cls": 0, "n": 1}); s.target_x = -4.0
+	s = sim(); s.recruits.append({"id": 1, "x": 4.0, "z": -3.0, "cls": 0, "n": 1, "pen": 0, "free": false}); s.target_x = -4.0
 	run(s, 1.0)
 	ok(s.total() == 1, "Recruit on the other side does not count")
 	# More warriors = more shots
@@ -101,6 +103,51 @@ func _units() -> void:
 	ok(s.total() == 4, "Dodging helps")
 	ok(sim({"start": 3}).total() == 4, "Starting warriors upgrade")
 
+func thing(s: BattleSim, kind: String, x: float, z: float, hp: float, more := {}) -> Dictionary:
+	var t := {"id": s.uid(), "kind": kind, "x": x, "z": z, "w": 1.0, "hp": hp, "max": hp, "flash": 0.0, "wait": 0.5}.merged(more)
+	s.things.append(t)
+	return t
+
+func _things() -> void:
+	var s := sim(); thing(s, "cage", 0.0, -14.0, 3.0, {"cls": 1, "n": 2}); run(s, 4.0)
+	ok(s.count[1] == 2 and s.things.is_empty(), "Opened cage frees its warriors")
+	s = sim(); thing(s, "cage", 0.0, -5.0, 999.0, {"cls": 1, "n": 2}); run(s, 3.0)
+	ok(s.total() == 1, "Closed cage frees nobody")
+	s = sim(); s.gain(0, 9); thing(s, "rune", 0.0, -20.0, 5.0, {"n": 1}); run(s, 5.0)
+	ok(s.total() == 14, "Fully charged rune stone brings warriors")
+	s = sim(); s.gain(0, 9); thing(s, "rune", 0.0, -3.0, 999.0, {"n": 1}); run(s, 1.0)
+	ok(s.total() == 7, "Uncharged rune stone costs warriors")
+	s = sim(); thing(s, "rune", 0.0, -2.0, 999.0, {"n": 1}); run(s, 1.0)
+	ok(s.total() == 1 and s.state == BattleSim.State.RUN, "A rune stone never takes the last warrior")
+	s = sim(); thing(s, "fence", 0.0, -14.0, 3.0, {"pen": 5})
+	for x in [-1.0, 0.0, 1.0]: s.recruits.append({"id": s.uid(), "x": x, "z": -16.0, "cls": 0, "n": 1, "pen": 5, "free": false})
+	run(s, 4.0)
+	ok(s.total() == 4 and s.recruits.is_empty(), "Broken fence frees everyone behind it")
+	s = sim(); s.sx = 4.0; s.target_x = 4.0; s.recruits.append({"id": 1, "x": 4.0, "z": -3.0, "cls": 0, "n": 1, "pen": 5, "free": false}); run(s, 1.0)
+	ok(s.total() == 1, "Penned recruits cannot be collected")
+	s = sim(); thing(s, "pumpkin", 0.0, -20.0, 1.0); thing(s, "pumpkin", 2.5, -20.0, 1.0)
+	for x in [-2.0, 2.0, 4.5]: s.add_enemy(x, -20.0, 0)
+	run(s, 1.6)
+	ok(s.en == 0 and s.things.is_empty(), "Pumpkins blow up enemies and each other")
+	s = sim(); thing(s, "bell", 0.0, -8.0, 1.0); s.add_enemy(3.0, -10.0, 1); run(s, 0.6)
+	ok(s.things.is_empty() and s.ez[0] < -14.0, "Bell throws enemies back")
+	s = sim(); s.sx = -4.0; s.target_x = -4.0; var p := thing(s, "portal", 3.0, -30.0, 9.0, {"every": 0.5}); run(s, 2.0)
+	ok(s.en >= 3, "Portal lets enemies through")
+	p.hp = 0.0; s.step(); var n := s.en; run(s, 0.8)
+	ok(s.things.is_empty() and s.en == n, "Closed portal is silent")
+	s = sim(); s.gain(0, 19); thing(s, "crystal", 0.0, -6.0, 1.0); run(s, 0.7)
+	var fan := 0
+	for i in s.bn: fan += int(s.bvx[i] != 0.0)
+	ok(fan > 5, "Crystal splits shots")
+	s = sim(); thing(s, "altar", 0.0, -14.0, 3.0, {"pair": 1, "gift": "weapon"}); thing(s, "altar", 4.0, -14.0, 3.0, {"pair": 1, "gift": "warriors", "cls": 0, "n": 3}); run(s, 3.0)
+	ok(s.weapon == 1 and s.total() == 1 and s.things.is_empty(), "Only one of two altars gives its gift")
+	# Every kind of section appears in the game and only known ones are used
+	var used := {}
+	for k in range(1, 11):
+		for x in load("res://levels/level_%02d.tres" % k).track: used[x] = 1
+	for x in used: ok(x in LevelData.SECTIONS, "Known section: " + x)
+	ok(used.size() == LevelData.SECTIONS.size() - 1, "All sections except the plain one are used")
+
 func _save() -> void:
 	var S = load("res://scripts/autoload/save_game.gd")
 	var g = S.new(); g.path = "user://test_save.json"
@@ -142,7 +189,7 @@ func _translations() -> void:
 	for x in BattleSim.WEAPONS + load("res://scripts/ui/ui.gd").CLS_NAME: texts[x] = 1
 	for n in range(1, 11):
 		var lv: LevelData = load("res://levels/level_%02d.tres" % n)
-		texts[lv.title] = 1; texts[lv.boss_name] = 1
+		texts[lv.title] = 1; texts[lv.boss_name] = 1; texts[lv.hint] = 1
 	var re := RegEx.create_from_string("Ui\\.(?:t|label|button)\\(\"((?:[^\"\\\\]|\\\\.)*)\"")
 	for dir in ["ui", "view"]:
 		for f in DirAccess.get_files_at("res://scripts/" + dir):

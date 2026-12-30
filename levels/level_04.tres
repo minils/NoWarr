@@ -4,19 +4,17 @@
 
 [resource]
 script = ExtResource("1_nogss")
-title = "Crumbled Wall"
-theme = 1
+title = "Harvest Road"
+hint = "Shoot down the fences"
+theme = 3
 level_seed = 151
-slots = 17
-horde = 21
-horde_growth = 1.8
+track = PackedStringArray("cage", "fence", "pumpkin", "cage", "fence", "chest", "narrow", "fence")
+horde = 16
+finale = 150
 enemy_hp = 1.2
 brutes = 0.03
 runners = 0.08
-recruits = 1.75
-chests = 2
-dividers = 1
-narrows = 1
+captives = 2.5
 boss_name = "Reeve Harrow"
-boss_hp = 1700.0
+boss_hp = 800.0
 reward = 90

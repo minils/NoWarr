@@ -5,13 +5,13 @@
 [resource]
 script = ExtResource("1_xsp1e")
 title = "Graveyard Gate"
+hint = "Shoot the cages open"
 level_seed = 100
-slots = 14
-horde = 19
-horde_growth = 1.6
+track = PackedStringArray("cage", "cage", "rune", "cage", "chest", "rune", "cage")
+finale = 100
 runners = 0.05
-recruits = 1.3
+captives = 2.5
 boss_name = "Gatekeeper Morn"
-boss_hp = 600.0
+boss_hp = 420.0
 boss_calm = 1.4
 reward = 55

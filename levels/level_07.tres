@@ -4,20 +4,18 @@
 
 [resource]
 script = ExtResource("1_siyii")
-title = "Candle Passage"
-theme = 2
+title = "Frost Pass"
+hint = "Shoot through the crystals"
+theme = 4
 level_seed = 202
-slots = 19
-horde = 28
-horde_growth = 2.1
+track = PackedStringArray("cage", "crystal", "cage", "rune", "crystal", "chest", "cage", "crystal", "fence")
+horde = 21
+finale = 215
 enemy_hp = 1.55
 brutes = 0.05
 runners = 0.11
-recruits = 1.6
-chests = 3
-dividers = 2
-narrows = 1
-boss_kind = 1
-boss_name = "Wick Priest Yarn"
-boss_hp = 4000.0
+captives = 2.6
+boss_kind = 2
+boss_name = "Frost Knight Hakon"
+boss_hp = 1500.0
 reward = 155

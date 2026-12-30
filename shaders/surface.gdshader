@@ -12,6 +12,7 @@ uniform float sway = 0.0;      // wind strength for green parts
 uniform float bob = 0.0;       // floating up and down
 uniform float ground_ao = 0.0; // darker towards the ground
 uniform float glow = 0.0;
+uniform float snow = 0.0;      // covers everything that faces up
 
 varying vec3 op;
 varying vec3 on;
@@ -44,6 +45,7 @@ void fragment() {
 	else { uv = vec2(p.x, -p.y); gx = vec2(dx.x, -dx.y); gy = vec2(dy.x, -dy.y); T = vec3(1.0, 0.0, 0.0); B = vec3(0.0, -1.0, 0.0); }
 	vec3 d = green > 0.5 ? textureGrad(leaf_tex, uv, gx, gy).rgb : textureGrad(stone_tex, uv, gx, gy).rgb;
 	vec3 c = base * tint * mix(1.0, d.b * 2.0, detail);
+	c = mix(c, vec3(0.80, 0.88, 1.0) * (0.75 + d.b * 0.4), smoothstep(0.25, 0.7, n.y + (d.b - 0.5) * 0.5) * snow);
 	c *= mix(1.0, smoothstep(-0.6, 1.6, op.y) * 0.55 + 0.45, ground_ao);
 	n = normalize(n + (T * (d.r * 2.0 - 1.0) + B * (d.g * 2.0 - 1.0)) * detail * 0.9);
 	ALBEDO = c;

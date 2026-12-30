@@ -21,7 +21,12 @@ func _run(scene: String, lv: int, times: PackedStringArray, out: String) -> void
 			while s.sim.time < float(t) - 0.4 and s.sim.state < 2:
 				s.sim.target_x = load("res://scripts/sim/bot.gd").steer(s.sim)
 				s.sim.events.clear(); s.sim.step()
-		for i in 14: await process_frame
+		# Drawing is slow without a GPU, so only the last frames before a picture are drawn. Needs --fixed-fps 60,
+		# and must go if the game ever uses GPU particles.
+		RenderingServer.render_loop_enabled = false
+		for i in 24: await process_frame
+		RenderingServer.render_loop_enabled = true
+		for i in 4: await process_frame
 		if scene == "map" and float(t) > 0: s._choose(lv)
 		if scene == "map" and float(t) < 0:
 			g.tilt = true

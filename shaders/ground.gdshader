@@ -10,6 +10,7 @@ uniform vec3 path_tint : source_color = vec3(1.0);
 uniform vec3 side_tint : source_color = vec3(1.0);
 uniform float path_half = 5.3;   // half width of the paving, large values pave everything
 uniform float wet = 0.35;
+uniform float creep = 0.0;       // how much of the surroundings covers the paving, e.g. snow
 
 varying vec3 op;
 
@@ -26,6 +27,7 @@ void fragment() {
 	float s = smoothstep(-0.25, 0.25, edge);
 	// Grass also creeps into a few spots on the paving
 	s = max(s, smoothstep(0.74, 0.86, wisps.r + (0.35 - lum) * 0.5) * 0.8 * step(path_half, 20.0));
+	s = max(s, smoothstep(0.62, 0.40, wisps.g + lum * 0.35) * creep);
 	vec3 c = mix(path * path_tint, side, s) * (0.72 + wisps.r * 0.56);
 	ALBEDO = c;
 	vec3 n = normalize(vec3(nrm.x * (1.0 - s) * 1.2, 1.0, -nrm.y * (1.0 - s) * 1.2));

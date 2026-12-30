@@ -5,19 +5,17 @@
 [resource]
 script = ExtResource("1_hp1t2")
 title = "Raven Tower"
+hint = "Close the portals quickly"
 theme = 1
 level_seed = 185
-slots = 18
-horde = 26
-horde_growth = 2.0
+track = PackedStringArray("cage", "portal", "fence", "cage", "portal", "chest", "bell", "portal", "cage")
+horde = 19
+finale = 190
 enemy_hp = 1.4
 brutes = 0.05
 runners = 0.1
-recruits = 1.6
-chests = 3
-dividers = 1
-narrows = 2
+captives = 2.6
 boss_kind = 1
 boss_name = "Raven Master Quill"
-boss_hp = 3200.0
+boss_hp = 1150.0
 reward = 130

@@ -81,6 +81,7 @@ func _choose(n: int) -> void:
 	v.add_child(Ui.label(Ui.t("Level %d") % n, 32, Ui.DIM, true))
 	v.add_child(Ui.label(lv.title, 50, Ui.GOLD, true))
 	v.add_child(Ui.label(Ui.t("Waiting at the end:\n%s") % Ui.t(lv.boss_name), 30, Ui.PAPER, true))
+	v.add_child(Ui.label(Ui.t(lv.hint), 28, Ui.MOSS.lightened(0.35), true))
 	v.add_child(Ui.label(Ui.t("Reward: %d coins") % lv.reward, 28, Ui.PAPER, true))
 	v.add_child(Ui.button("Set out", func():
 		SaveGame.current = n
@@ -102,11 +103,17 @@ func _world() -> void:
 	for i in 10:
 		spots.append(Vector3(sin(i * 1.35 + 0.4) * 2.3, 0.0, -i * 5.2))
 	var mill := spots[2] + Vector3(-1.9, 0.05, -0.4)
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Every place of the journey has its own country: graveyard, harvest fields, ruins, frost pass, crypt
+	var lands: Array[SurfaceTool] = []
+	for i in 5:
+		lands.append(SurfaceTool.new())
+		lands[i].begin(Mesh.PRIMITIVE_TRIANGLES)
 	for r in range(-5, ROWS):
 		for c in range(-5, 6):
 			var x := c * 2.0 + (1.0 if posmod(r, 2) == 1 else 0.0)
 			var z := -r * R * 1.5
+			var zone := _zone(z)
+			var st := lands[zone]
 			var near := 99.0
 			for i in 60:
 				var f := i / 59.0 * 9.0
@@ -119,22 +126,25 @@ func _world() -> void:
 			var lift := 0.0 if near < 1.6 else rng.randf_range(0.0, 0.25)
 			st.append_from(Stage.prop("h_hex_grass"), 0, Transform3D(Basis(), Vector3(x, lift, z)))
 			if near < 1.5 or Vector2(x - mill.x, z - mill.z).length() < 1.3: continue
-			var zone := clampi(int(-z / 17.0), 0, 2)
-			var pool: Array = [["h_trees_A_medium", "h_trees_B_medium", "h_trees_A_large", "h_hills_A_trees", "h_building_home_A_green", "h_building_grain", "h_hills_B_trees", ""],
+			var pool: Array = [["h_trees_A_medium", "h_trees_B_medium", "h_trees_A_large", "h_hills_A_trees", "h_building_home_A_green", "h_hills_B_trees", ""],
+				["h_building_grain", "h_building_grain", "h_trees_A_medium", "h_building_home_A_green", "h_hills_A_trees", ""],
 				["h_trees_B_medium", "h_building_destroyed", "h_hills_A_trees", "h_trees_A_cut", "h_rock_single_C", ""],
-				["h_mountain_A", "h_mountain_B_grass_trees", "h_mountain_C", "h_mountain_A", "h_trees_B_medium", ""]][zone]
+				["h_mountain_A", "h_mountain_B_grass_trees", "h_trees_A_large", "h_trees_B_medium", "h_hills_B_trees", ""],
+				["h_mountain_A", "h_mountain_C", "h_mountain_C", "h_trees_A_cut", "h_rock_single_C", ""]][zone]
 			var id: String = pool[rng.randi() % pool.size()]
 			if id != "":
 				st.append_from(Stage.prop(id), 0, Transform3D(Basis(Vector3.UP, (rng.randi() % 6) * PI / 3), Vector3(x, lift, z)))
 	# Landmarks next to some places
 	for e in [[0, "h_building_church_green", 1.9], [3, "h_building_tower_A_yellow", -2.0], [5, "h_building_tower_A_yellow", 1.9], [1, "h_tent", 1.5], [7, "h_building_destroyed", -2.0]]:
 		var p: Vector3 = spots[e[0]]
-		st.append_from(Stage.prop(e[1]), 0, Transform3D(Basis(Vector3.UP, 0.4), p + Vector3(e[2], 0.05, -0.3)))
-	st.append_from(Stage.prop("h_windmill"), 0, Stage._t(mill.x, mill.y, mill.z, 0.0, 1.3))
-	st.append_from(Stage.prop("h_building_castle_yellow"), 0, Transform3D(Basis().scaled(Vector3.ONE * 1.5), spots[9] + Vector3(0, 0, -3.6)))
-	var land := Stage._mi(st.commit(), Stage.atlas("hexagon", Color(0.50, 0.74, 0.80), {"sway": 0.03, "detail_scale": 0.55, "detail": 0.85}))
-	if SaveGame.fancy: land.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	add_child(land)
+		lands[_zone(p.z)].append_from(Stage.prop(e[1]), 0, Transform3D(Basis(Vector3.UP, 0.4), p + Vector3(e[2], 0.05, -0.3)))
+	lands[1].append_from(Stage.prop("h_windmill"), 0, Stage._t(mill.x, mill.y, mill.z, 0.0, 1.3))
+	lands[4].append_from(Stage.prop("h_building_castle_yellow"), 0, Transform3D(Basis().scaled(Vector3.ONE * 1.5), spots[9] + Vector3(0, 0, -3.6)))
+	var tints := [Color(0.50, 0.74, 0.80), Color(0.82, 0.70, 0.52), Color(0.66, 0.56, 0.62), Color(0.62, 0.78, 0.95), Color(0.30, 0.56, 0.68)]
+	for i in 5:
+		var land := Stage._mi(lands[i].commit(), Stage.atlas("hexagon", tints[i], {"sway": 0.03, "detail_scale": 0.55, "detail": 0.85, "snow": 0.9 if i == 3 else 0.0}))
+		if SaveGame.fancy: land.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		add_child(land)
 	_alive(mill)
 	# Dotted path, golden up to the current place
 	var dot := CylinderMesh.new()
@@ -189,6 +199,9 @@ func _alive(mill: Vector3) -> void:
 	Ambience.flyers(self, 7, AABB(spots[9] + Vector3(-3, 3.2, -6), Vector3(6, 1.2, 5)), {"col": Color("2a2038"), "circle": true, "speed": 1.4, "flap": 6.0, "size": 0.3})
 	Ambience.drift(self, 60, low, {"shape": 1, "col": Color("ffd0e4"), "col2": Color("fff2a8"), "size": 0.07, "vel": Vector3(0.5, -0.12, 0.1)}, false)
 	Ambience.drift(self, 70, low, {"col": Color("fff0a0"), "col2": Color("ffffff"), "size": 0.09, "vel": Vector3(0.1, 0.1, 0)})
+
+func _zone(z: float) -> int:
+	return clampi(int((2.6 - z) / 10.4), 0, 4)
 
 func _path(f: float) -> Vector2:
 	return Vector2(sin(f * 1.35 + 0.4) * 2.3, -f * 5.2)

@@ -2,96 +2,141 @@ class_name LevelData
 extends Resource
 ## Describes a level. build_events() reproducibly generates the track from it.
 
-enum Place { GRAVEYARD, RUIN, CRYPT }
+enum Place { GRAVEYARD, RUIN, CRYPT, FIELDS, FROST }
+## Kinds of sections a track can be made of
+const SECTIONS := ["open", "cage", "rune", "chest", "fork", "narrow", "pumpkin", "fence", "bell", "portal", "crystal", "altar"]
 
 @export var title := ""
+@export var hint := ""             ## shown at the start: what is new in this level
 @export var theme: Place = Place.GRAVEYARD
 @export var level_seed := 1
-@export var slots := 12            ## number of sections before the boss
-@export var horde := 10            ## enemies per section at the start
-@export var horde_growth := 1.5    ## growth towards the end (1.5 = +150%)
+@export var track: PackedStringArray = []   ## one entry of SECTIONS per section
+@export var horde := 12            ## enemies in the last section, the first ones have only a few
+@export var finale := 90           ## size of the great horde in front of the boss
 @export var enemy_hp := 1.0
 @export var brutes := 0.0          ## share of heavy enemies
 @export var runners := 0.0         ## share of fast enemies
-@export var recruits := 1.8        ## recruit camps per section
-@export var chests := 1
-@export var dividers := 0          ## forks
-@export var narrows := 0           ## narrow passages
-@export var boss_kind := 0         ## 0 skeleton knight, 1 necromancer
+@export var captives := 1.5        ## warriors per cage on average
+@export var boss_kind := 0         ## 0 skeleton knight, 1 necromancer, 2 frost knight
 @export var boss_name := ""
 @export var boss_hp := 120.0
-@export var boss_calm := 1.0        ## above 1 the boss attacks less often and warns longer
+@export var boss_calm := 1.0       ## above 1 the boss attacks less often and warns longer
 @export var reward := 40
 
-const SLOT := 13.0
-const FIRST := 20.0
+const SLOT := 12.0
+const FIRST := 18.0
 
 func length() -> float:
-	return FIRST + slots * SLOT + 12.0
+	return FIRST + track.size() * SLOT + 4.0
+
+## Expected damage per second in a section; everything that is shot open scales with it
+func might(i: int) -> float:
+	return 2.6 * (2.5 + 1.7 * i) * enemy_hp
 
 func build_events() -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = level_seed
 	var out := []
-	var special := {}
-	_place(special, "chest", chests, rng, 2)
-	_place(special, "divider", dividers, rng, 1)
-	_place(special, "narrow", narrows, rng, 1)
-	# Two recruits right at the start, so that a single mistake does not end the level
-	for c in 2: out.append({"t": "recruit", "d": 7.0 + c * 3.0, "x": 0.0, "cls": 0, "n": 1})
-	var last_side := 1.0
-	for i in slots:
-		var d := FIRST + i * SLOT
-		var side := -last_side if rng.randf() < 0.7 else last_side
-		last_side = side
-		var kind: String = special.get(i, "")
-		# Camps on one side ...
-		var camps := int(recruits) + (1 if rng.randf() < fmod(recruits, 1.0) else 0)
-		if i < 2: camps = maxi(camps, 2)
-		for c in camps:
-			var roll := rng.randf()
-			var cls := 0
-			if i > 0 and roll > 0.80: cls = 2
-			elif i > 0 and roll > 0.55: cls = 1
-			out.append({"t": "recruit", "d": d + c * 3.2, "x": -side * rng.randf_range(2.3, 3.7),
-				"cls": cls, "n": 2 if rng.randf() < 0.08 + 0.02 * i or (i == 0 and enemy_hp > 1.2) else 1})
-		# ... the horde on the other
-		var f := i / maxf(1.0, slots - 1.0)
-		var n := roundi(horde * (1.0 + horde_growth * f))
-		if i == 0: n = 3          # gentle start, since you begin with a single warrior
-		else: n = roundi(n * minf(1.0, 0.25 + 0.1 * i))
-		var hp := lerpf(1.0, enemy_hp, minf(1.0, i / 5.0))
-		if kind == "chest":
-			out.append({"t": "chest", "d": d + 1.0, "x": side * 2.2, "hp": (8.0 + 4.0 * i) * hp})
-			d += 3.0
-		elif kind == "divider":
-			out.append({"t": "wall", "d": d - 1.0, "len": 11.0, "x0": -0.5, "x1": 0.5})
-		elif kind == "narrow":
-			out.append({"t": "wall", "d": d - 2.5, "len": 3.0, "x0": 1.2 if side < 0 else -5.0, "x1": 5.0 if side < 0 else -1.2})
-		# The first columns arrive before the recruits: shoot first, then change lanes
-		if i < 2 and kind == "": d -= 4.0 - i
-		# A narrow column on one lane, so that a squad standing in front of it can hit all of it
-		var cols := clampi(1 + (i + 1) / 2, 1, 5)
-		for k in n:
-			var ty := 0
-			var r := rng.randf()
-			if i < 2: ty = 0
-			elif r < brutes: ty = 1
-			elif r < brutes + runners: ty = 2
-			var cx := side * 2.4 + ((k % cols) - (cols - 1) * 0.5) * 0.58
-			out.append({"t": "enemy", "d": d + 3.0 + float(k / cols) * 0.72 + rng.randf() * 0.25,
-				"x": clampf(cx + rng.randf_range(-0.12, 0.12), -4.4, 4.4), "ty": ty, "hp": hp})
-		if rng.randf() < 0.6:
-			var x := rng.randf_range(-3.0, 3.0)
-			for c in 4: out.append({"t": "coin", "d": d + 7.0 + c * 1.1, "x": x})
+	# Three recruits right at the start, so that a single mistake does not end the level
+	for c in 3: out.append({"t": "recruit", "d": 5.0 + c * 3.0, "x": 0.0, "cls": 0, "n": 1})
+	var side := 1.0 if rng.randf() < 0.5 else -1.0
+	for i in track.size():
+		side = -side if rng.randf() < 0.75 else side
+		_section(out, track[i], i, FIRST + i * SLOT, side, rng)
+	# The great horde fills the whole track; the boss marches right behind it
+	for k in finale:
+		var ty := _kind(rng, 9)
+		out.append({"t": "enemy", "d": length() + 36.0 + float(k / 13) * 0.74 + rng.randf() * 0.25, "x": (k % 13 - 6) * 0.62 + rng.randf_range(-0.15, 0.15),
+			"ty": 0 if ty == 2 else ty, "hp": enemy_hp})
 	out.sort_custom(func(a, b): return a.d < b.d)
 	return out
 
-func _place(special: Dictionary, kind: String, count: int, rng: RandomNumberGenerator, first: int) -> void:
-	for c in count:
-		var i := clampi(first + int((c + rng.randf()) * (slots - first) / float(count)), first, slots - 1)
-		for j in slots:
-			var k := first + (i - first + j) % (slots - first)
-			if not special.has(k):
-				special[k] = kind
-				break
+func _kind(rng: RandomNumberGenerator, i: int) -> int:
+	var r := rng.randf()
+	if i < 2: return 0
+	return 1 if r < brutes else (2 if r < brutes + runners else 0)
+
+func _cls(rng: RandomNumberGenerator, i: int) -> int:
+	var r := rng.randf()
+	return 0 if i == 0 or r < 0.55 else (1 if r < 0.8 else 2)
+
+func _captives(rng: RandomNumberGenerator, i: int) -> int:
+	return clampi(int(captives) + (1 if rng.randf() < fmod(captives, 1.0) else 0) + i / 4, 1, 5)
+
+func _hp(i: int) -> float:
+	return lerpf(1.0, enemy_hp, minf(1.0, i / 4.0))
+
+## Enemies march in narrow columns on one lane, so that a squad in front of them can hit all of them
+func _column(out: Array, rng: RandomNumberGenerator, i: int, d: float, x: float, share := 1.0, wide := 0) -> void:
+	var f := i / maxf(1.0, track.size() - 1.0)
+	var n := maxi(2, roundi((2.0 + horde * f) * share))
+	var cols := wide if wide > 0 else clampi(1 + (i + 1) / 2, 1, 5)
+	for k in n:
+		out.append({"t": "enemy", "d": d + float(k / cols) * 0.72 + rng.randf() * 0.25, "ty": _kind(rng, i), "hp": _hp(i),
+			"x": clampf(x + ((k % cols) - (cols - 1) * 0.5) * 0.58 + rng.randf_range(-0.12, 0.12), -4.4, 4.4)})
+
+func _thing(kind: String, d: float, x: float, w: float, hp: float, more := {}) -> Dictionary:
+	return {"t": "thing", "kind": kind, "d": d, "x": x, "w": w, "hp": hp}.merged(more)
+
+func _cage(out: Array, rng: RandomNumberGenerator, i: int, d: float, x: float) -> void:
+	var n := _captives(rng, i)
+	out.append(_thing("cage", d, x, 0.95, might(i) * (0.55 + 0.15 * n), {"cls": _cls(rng, i), "n": n}))
+
+func _section(out: Array, kind: String, i: int, d: float, side: float, rng: RandomNumberGenerator) -> void:
+	match kind:
+		"open":
+			_column(out, rng, i, d, side * 2.4)
+			for c in 2: out.append({"t": "recruit", "d": d + 1.0 + c * 3.0, "x": -side * 2.8, "cls": _cls(rng, i), "n": 1})
+		"rune":
+			# Charge the stone, then clear the column that comes behind it on the other side
+			out.append(_thing("rune", d, -side * 1.8, 1.25, might(i) * 1.5, {"n": 1 + i / 3}))
+			_column(out, rng, i, d + 4.5, side * 2.4, 0.8)
+		"chest":
+			out.append({"t": "chest", "d": d + 1.0, "x": side * 2.2, "hp": might(i) * 1.1})
+			_column(out, rng, i, d + 5.0, side * 2.4, 0.8)
+			_cage(out, rng, i, d + 5.0, -side * 2.7)
+		"fork":
+			out.append({"t": "wall", "d": d, "len": 9.0, "x0": -0.5, "x1": 0.5})
+			_column(out, rng, i, d + 2.0, side * 2.4)
+			_cage(out, rng, i, d + 6.0, -side * 2.6)
+		"narrow":
+			out.append({"t": "wall", "d": d - 1.0, "len": 3.0, "x0": 1.2 if side < 0 else -5.0, "x1": 5.0 if side < 0 else -1.2})
+			_column(out, rng, i, d + 4.0, side * 2.4)
+			_cage(out, rng, i, d + 5.0, -side * 2.6)
+		"pumpkin":
+			# One pumpkin in the middle of a crowd that is too large to shoot one by one
+			out.append(_thing("pumpkin", d + 2.0, side * 2.3, 0.8, might(i) * 0.35))
+			_column(out, rng, i, d + 1.2, side * 2.3, 1.7, 6)
+			_cage(out, rng, i, d + 5.0, -side * 2.6)
+		"fence":
+			# A pen across half of the track: open it and everyone behind it joins
+			var id := 1000 + i
+			out.append(_thing("fence", d + 1.0, -side * 2.5, 2.1, might(i) * 1.2, {"pen": id}))
+			for c in 3 + i / 3: out.append({"t": "recruit", "d": d + 2.4 + (c / 3) * 1.2, "x": -side * 2.5 + (c % 3 - 1) * 1.2, "cls": _cls(rng, i), "n": 1, "pen": id})
+			_column(out, rng, i, d + 3.0, side * 2.6, 0.8)
+		"bell":
+			# The horde fills the track; the bell throws it back
+			out.append(_thing("bell", d, side * 2.0, 0.9, might(i) * 0.5))
+			_column(out, rng, i, d + 0.5, 0.0, 1.3, 11)
+			_cage(out, rng, i, d + 8.0, -side * 2.6)
+		"portal":
+			out.append(_thing("portal", d + 3.0, side * 2.4, 1.1, might(i) * 1.2, {"every": 0.75}))
+			_column(out, rng, i, d, side * 2.4, 0.4)
+			_cage(out, rng, i, d + 5.0, -side * 2.6)
+		"crystal":
+			# Shots through the crystal fan out over the whole crowd
+			out.append(_thing("crystal", d - 1.0, side * 0.8, 1.0, 1.0))
+			_column(out, rng, i, d + 3.0, 0.0, 1.4, 12)
+			_cage(out, rng, i, d + 8.0, side * 2.6)
+		"altar":
+			# Two gifts, but whoever takes one loses the other
+			var id := 2000 + i
+			out.append(_thing("altar", d + 1.0, -2.5, 1.2, might(i) * 1.1, {"pair": id, "gift": "warriors", "cls": _cls(rng, i), "n": 3 + i / 3}))
+			out.append(_thing("altar", d + 1.0, 2.5, 1.2, might(i) * 1.1, {"pair": id, "gift": "weapon"}))
+			_column(out, rng, i, d + 6.0, side * 2.4, 0.8)
+		_:
+			_column(out, rng, i, d, side * 2.4)
+			_cage(out, rng, i, d + 3.0, -side * 2.6)
+	if rng.randf() < 0.6:
+		var x := rng.randf_range(-3.0, 3.0)
+		for c in 4: out.append({"t": "coin", "d": d + 7.0 + c * 1.1, "x": x})
