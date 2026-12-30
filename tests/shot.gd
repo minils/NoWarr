@@ -23,6 +23,9 @@ func _run(scene: String, lv: int, times: PackedStringArray, out: String) -> void
 				s.sim.events.clear(); s.sim.step()
 		for i in 14: await process_frame
 		if scene == "map" and float(t) > 0: s._choose(lv)
+		if scene == "map" and float(t) < 0:
+			g.tilt = true
+			load("res://scripts/ui/settings.gd").open(s.root, func(): pass)
 		await process_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("%s/%s_%d_%s.png" % [out, scene, lv, t])

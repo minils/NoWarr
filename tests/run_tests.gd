@@ -25,6 +25,7 @@ func run(s: BattleSim, seconds: float) -> void:
 func _initialize() -> void:
 	_units()
 	_save()
+	_tilt()
 	_levels()
 	print("%d Prüfungen, %d Fehler" % [checks, fails])
 	quit(1 if fails else 0)
@@ -97,13 +98,27 @@ func _save() -> void:
 	g.finish(1, true, 100); ok(g.unlocked == 2, "Sieg schaltet Level 2 frei")
 	ok(g.buy("damage") and g.coins == 70 and g.up.damage == 1, "Upgrade kaufen")
 	g.coins = 0; ok(not g.buy("rate"), "Ohne Münzen kein Kauf")
-	g.coins = 7; g.save_game()
+	g.coins = 7; g.tilt = true; g.tilt_sens = 5; g.save_game()
 	var h = S.new(); h.path = g.path; h.load_game()
-	ok(h.unlocked == 2 and h.coins == 7 and h.up.damage == 1, "Speichern und Laden")
+	ok(h.unlocked == 2 and h.coins == 7 and h.up.damage == 1 and h.tilt and h.tilt_sens == 5, "Speichern und Laden")
 	FileAccess.open(g.path, FileAccess.WRITE).store_string("kaputt{")
 	var k = S.new(); k.path = g.path; k.load_game(); ok(k.unlocked == 1, "Kaputter Spielstand stürzt nicht ab")
 	DirAccess.remove_absolute(g.path)
 	g.free(); h.free(); k.free()
+
+func _tilt() -> void:
+	var up := Vector3(0, -9.8, 0)
+	var right := up.rotated(Vector3(0, 0, 1), deg_to_rad(20))
+	ok(Tilt.roll(right) > 19.0, "Rechte Kante unten ist positiv")
+	ok(Tilt.to_target(0.8, 3) == 0.0, "Kleine Wackler werden ignoriert")
+	ok(Tilt.to_target(40, 3) == BattleSim.HALF and Tilt.to_target(-40, 3) == -BattleSim.HALF, "Volle Neigung reicht bis zum Rand")
+	ok(Tilt.to_target(8, 5) > Tilt.to_target(8, 1), "Empfindlichkeit wirkt")
+	var t := Tilt.new()
+	ok(is_nan(t.update(Vector3.ZERO, 0.02, 3)), "Ohne Sensor bleibt Wischen aktiv")
+	for i in 30: t.update(right, 0.02, 3)
+	ok(absf(t.update(right, 0.02, 3)) < 0.01, "Starthaltung ist die Mitte")
+	for i in 60: t.update(up, 0.02, 3)
+	ok(t.update(up, 0.02, 3) < -4.0, "Zurückkippen lenkt nach links")
 
 func play(lv: LevelData, up: Dictionary, use_bot: bool) -> BattleSim:
 	var s := BattleSim.new(lv, up)

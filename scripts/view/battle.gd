@@ -24,6 +24,7 @@ var _acc := 0.0
 var _shake := 0.0
 var _lean := 0.0
 var _done := false
+var tilt := Tilt.new()
 
 var root: Control
 var lbl_count: Array[Label] = []
@@ -180,7 +181,7 @@ func _make_hud() -> void:
 	lbl_fps.offset_top = -30; lbl_fps.offset_left = 10
 	lbl_fps.visible = OS.is_debug_build()
 	root.add_child(lbl_fps)
-	if SaveGame.current == 1: _say("Wische, um den\nTrupp zu lenken", 4.0)
+	if SaveGame.current == 1: _say("Kippe das Handy, um\nden Trupp zu lenken" if SaveGame.tilt else "Wische, um den\nTrupp zu lenken", 4.0)
 
 func _say(text: String, secs := 1.8) -> void:
 	lbl_msg.text = text
@@ -195,7 +196,9 @@ func _pause() -> void:
 	v.add_child(Ui.label("Pause", 52, Ui.GOLD, true))
 	v.add_child(Ui.button("Weiter", func():
 		get_tree().paused = false
+		tilt.recalibrate()
 		m[0].queue_free()))
+	v.add_child(Ui.button("Einstellungen", func(): SettingsPanel.open(root, func(): pass), 28))
 	v.add_child(Ui.button("Zur Karte", _to_map, 28))
 
 func _to_map() -> void:
@@ -238,6 +241,9 @@ func _notification(what: int) -> void:
 # --- Bild ------------------------------------------------------------------
 
 func _process(dt: float) -> void:
+	if SaveGame.tilt and not autoplay:
+		var x := tilt.update(Tilt.read_sensor(), dt, SaveGame.tilt_sens)
+		if not is_nan(x): sim.target_x = x
 	_acc = minf(_acc + dt, 0.2)
 	while _acc >= BattleSim.DT:
 		_acc -= BattleSim.DT

@@ -14,6 +14,8 @@ var unlocked := 1
 var coins := 0
 var up := {"start": 0, "damage": 0, "rate": 0, "coin": 0}
 var sound := true
+var tilt := false       ## Steuerung durch Kippen statt Wischen
+var tilt_sens := 3      ## 1 (ruhig) bis 5 (direkt)
 var current := 1        ## zuletzt gewähltes Level
 
 func _ready() -> void:
@@ -26,6 +28,8 @@ func load_game() -> void:
 	unlocked = clampi(int(d.get("unlocked", 1)), 1, LEVELS + 1)
 	coins = maxi(0, int(d.get("coins", 0)))
 	sound = bool(d.get("sound", true))
+	tilt = bool(d.get("tilt", false))
+	tilt_sens = clampi(int(d.get("tilt_sens", 3)), 1, 5)
 	var u = d.get("up", {})
 	if u is Dictionary:
 		for k in up: up[k] = clampi(int(u.get(k, 0)), 0, UPGRADES[k].max)
@@ -33,7 +37,7 @@ func load_game() -> void:
 
 func save_game() -> void:
 	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({"unlocked": unlocked, "coins": coins, "up": up, "sound": sound}))
+	if f: f.store_string(JSON.stringify({"unlocked": unlocked, "coins": coins, "up": up, "sound": sound, "tilt": tilt, "tilt_sens": tilt_sens}))
 
 func cost(id: String) -> int:
 	return roundi(UPGRADES[id].cost * pow(1.3, up[id]))

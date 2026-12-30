@@ -62,14 +62,7 @@ func _ready() -> void:
 	bar.offset_top = -150; bar.offset_bottom = -50
 	root.add_child(bar)
 	bar.add_child(Ui.button("Rüstkammer", func(): UpgradePanel.open(root, _refresh)))
-	var snd := Ui.button("", func(): pass)
-	snd.text = "Ton an" if SaveGame.sound else "Ton aus"
-	snd.pressed.connect(func():
-		SaveGame.sound = not SaveGame.sound
-		SaveGame.save_game()
-		Audio.apply()
-		snd.text = "Ton an" if SaveGame.sound else "Ton aus")
-	bar.add_child(snd)
+	bar.add_child(Ui.button("Einstellungen", func(): SettingsPanel.open(root, func(): pass)))
 	_refresh()
 	cam_z = spots[mini(SaveGame.unlocked, 10) - 1].z
 	_process(0.0)

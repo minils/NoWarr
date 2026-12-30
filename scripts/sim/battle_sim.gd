@@ -234,7 +234,7 @@ func _move_squad() -> void:
 	var lim := HALF - minf(radius, 2.2) * 0.75
 	var goal := clampf(target_x, -lim, lim)
 	sx += clampf(goal - sx, -15.0 * DT, 15.0 * DT)
-	var m := minf(radius, 0.9)
+	var m := clampf(radius * 0.85, 0.4, 1.9)
 	for w in walls:
 		if w.z > -m and w.z - w.len < m and sx > w.x0 - m and sx < w.x1 + m:
 			var left: float = w.x0 - m
