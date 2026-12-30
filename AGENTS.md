@@ -26,6 +26,8 @@ Answer in 0.8.0, in all ten levels:
 | 5 Court of Banners | `SIEGE` | The squad stands still, whoever slips past tears down banners |
 | 7 Frost Pass | `FLIGHT` | An avalanche follows, the stream piles up behind walls of ice, thick parts hold frozen warriors |
 
+**Read `docs/reference_gameplay.md` before the next round.** It holds what a bot measured in the owner's reference game: five to six targets in view all the time (NoWarr: about one), targets that pay more the longer one fires, and far fewer enemies than here. Its proposals still need the owner's decision.
+
 Levels 1, 2, 6, 8, 9 and 10 share `march.gd` and differ in their specials. **Get the verdict on the stream before giving them rules of their own.** Ideas shown to the owner: 1 blow up a large prison, 2 night with lanterns to shoot at, 6 hunt a fleeing portal mage, 8 crystals that redirect shots, 9 altars that give and take, 10 the king interferes on the way and uses all rules. Two more ideas were put off for later: forks with a safe and a rich way, and choosing one of three gifts after every act.
 
 ## What the owner has asked for so far
@@ -68,6 +70,7 @@ Current design, open to change if it makes the game better: about 1:45 to 3 minu
 | `scripts/view/rule_view.gd` | Look of wagon, banners, gates and avalanche |
 | `scripts/view/stage.gd`, `ambience.gd` | The five places: light, ground, scenery, sky, flying things |
 | `scripts/view/crowd_renderer.gd`, `shaders/crowd.gdshader` | Hundreds of figures in one draw call, animation baked into textures |
+| `docs/reference_gameplay.md` | What the reference game does differently, with measurements |
 | `scripts/ui/`, `scripts/autoload/` | Map, upgrades, settings; save game and audio |
 
 **Adding a thing to shoot at:** a helper in `LevelBuilder`, effect in `BattleSim._open()` and `_touch()`, look in `ThingView`, effects for its event in `battle.gd` `_consume()`, sound in `audio.gd`, behaviour in `bot.gd`, a unit test in `_things()`. For the march levels also an entry in `March.SPECIALS` and `_special()`, then use it in `make_levels.gd`.
