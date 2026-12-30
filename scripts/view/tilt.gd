@@ -17,7 +17,16 @@ static func to_target(angle: float, sens: int) -> float:
 	var a := signf(angle) * maxf(0.0, absf(angle) - DEAD)
 	return clampf(a / (FULL[clampi(sens, 1, 5) - 1] - DEAD), -1.0, 1.0) * BattleSim.HALF
 
+## Pfeiltasten oder A/D: -1 links, 1 rechts
+static func keys() -> float:
+	var right := Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D)
+	var left := Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A)
+	return float(right) - float(left)
+
+## Am PC gibt es keinen Sensor: Dort kippen die Tasten ein gedachtes Handy um 25 Grad.
 static func read_sensor() -> Vector3:
+	if not OS.has_feature("mobile"):
+		return Vector3(0, -9.8, 0).rotated(Vector3.BACK, deg_to_rad(25.0) * keys())
 	var g := Input.get_gravity()
 	return g if g.length() > 1.0 else Input.get_accelerometer()
 

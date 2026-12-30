@@ -7,6 +7,14 @@ Crowd-Shooter für Android, Godot 4.8 (GDScript, Renderer Compatibility). Oberfl
 - Nur Assets mit klarer freier Lizenz. Jedes Asset in `assets/CREDITS.md` eintragen.
 - Spiellogik (`scripts/sim`) kennt keine Nodes. Die Darstellung (`scripts/view`) liest nur Zustand und `events`.
 
+## Entwickeln und Testen
+Ein Projekt für Linux und Android: gleicher Code, gleiche Szenen, gleicher Renderer. Entwickelt und geprüft wird unter Linux, der Android-Emulator ist nicht nötig.
+Plattformabfragen (`OS.has_feature("mobile")`) nur für Sensor und Bildschirmrand verwenden.
+
+- Spielen: `godot --path .` (Maus ziehen, Pfeiltasten oder A/D, Esc = Pause; bei „Kippen“ simulieren die Tasten den Sensor)
+- **Alles prüfen: `tools/check.sh`** (Logik, Bedienung, Linux-Build, Bilder in `build/bilder/`)
+- Linux-Build: `godot --headless --path . --export-debug Linux build/NoWarr.x86_64`
+
 ## Befehle
 - Import: `godot --headless --path . --import`
 - Tests: `godot --headless --path . -s tests/run_tests.gd` (inkl. Bot, der alle Level durchspielt)

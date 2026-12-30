@@ -230,6 +230,7 @@ func _result(won: bool, earned: int) -> void:
 	v.add_child(Ui.button("Zur Karte", _to_map, 28))
 
 func _unhandled_input(ev: InputEvent) -> void:
+	if ev.is_action_pressed("ui_cancel"): _pause()
 	if ev is InputEventMouseMotion and ev.button_mask & MOUSE_BUTTON_MASK_LEFT:
 		var w := get_viewport().get_visible_rect().size.x
 		sim.target_x = clampf(sim.target_x + ev.relative.x / w * 12.5, -BattleSim.HALF, BattleSim.HALF)
@@ -244,6 +245,8 @@ func _process(dt: float) -> void:
 	if SaveGame.tilt and not autoplay:
 		var x := tilt.update(Tilt.read_sensor(), dt, SaveGame.tilt_sens)
 		if not is_nan(x): sim.target_x = x
+	elif not autoplay:
+		sim.target_x = clampf(sim.target_x + Tilt.keys() * 9.0 * dt, -BattleSim.HALF, BattleSim.HALF)
 	_acc = minf(_acc + dt, 0.2)
 	while _acc >= BattleSim.DT:
 		_acc -= BattleSim.DT

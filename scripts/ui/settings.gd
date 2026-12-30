@@ -23,7 +23,7 @@ static func _fill(shade: Control, v: VBoxContainer, closed: Callable) -> void:
 		_row(v, "Empfindlichkeit", "%d von 5" % SaveGame.tilt_sens, func():
 			SaveGame.tilt_sens = SaveGame.tilt_sens % 5 + 1
 			again.call())
-		var ok := Tilt.read_sensor().length() > 1.0 or not OS.has_feature("mobile")
+		var ok := Tilt.read_sensor().length() > 1.0
 		v.add_child(Ui.label("Kippe das Handy nach links oder rechts.\nDie Haltung beim Start gilt als Mitte." if ok
 			else "Kein Bewegungssensor gefunden.\nWischen funktioniert weiterhin.", 24, Ui.DIM, true))
 	v.add_child(Ui.button("Fertig", func():

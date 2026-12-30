@@ -1,11 +1,11 @@
 #!/bin/bash
-# Installiert Godot 4.8 mit Android-Vorlagen und trägt die Export-Pfade ein. Wiederholbar.
+# Installiert Godot 4.8 mit Vorlagen für Android und Linux und trägt die Export-Pfade ein. Wiederholbar.
 set -e
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 V=4.8-stable
 T=$HOME/.local/share/godot/export_templates/4.8.stable
 BASE=https://github.com/godotengine/godot/releases/download/$V
-if [ ! -f "$T/version.txt" ] || ! command -v godot >/dev/null; then
+if [ ! -f "$T/linux_debug.x86_64" ] || ! command -v godot >/dev/null; then
   D=$(mktemp -d)
   ( cd "$D"
     curl -fsSLO $BASE/SHA512-SUMS.txt
@@ -15,10 +15,10 @@ if [ ! -f "$T/version.txt" ] || ! command -v godot >/dev/null; then
   mkdir -p /opt/godot "$T"
   unzip -qo "$D"/Godot_*x86_64.zip -d /opt/godot
   ln -sf /opt/godot/Godot_v${V}_linux.x86_64 /usr/local/bin/godot
-  unzip -qjo "$D"/Godot_*templates.tpz 'templates/android_*.apk' templates/version.txt -d "$T"
+  unzip -qjo "$D"/Godot_*templates.tpz 'templates/android_*.apk' 'templates/linux_*.x86_64' templates/version.txt -d "$T"
   rm -rf "$D"
 fi
-[ -d /opt/android-sdk/build-tools/36.1.0 ] || /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager --install "build-tools;36.1.0" >/dev/null
+[ ! -d /opt/android-sdk ] || [ -d /opt/android-sdk/build-tools/36.1.0 ] || /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager --install "build-tools;36.1.0" >/dev/null
 mkdir -p "$HOME/.config/godot"
 cat > "$HOME/.config/godot/editor_settings-4.8.tres" <<S
 [gd_resource type="EditorSettings" format=3]

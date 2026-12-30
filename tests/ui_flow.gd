@@ -25,6 +25,12 @@ func tap(c: Control) -> void:
 	await touch(p, false)
 	await wait(3)
 
+func key(code: Key, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.keycode = code; e.physical_keycode = code; e.pressed = down
+	Input.parse_input_event(e)
+	await wait(2)
+
 func button(text: String) -> Button:
 	var found: Button = null
 	for b in root.find_children("*", "Button", true, false):
@@ -58,7 +64,12 @@ func _run() -> void:
 		await wait(1)
 	await touch(p, false)
 	ok(current_scene.sim.target_x > 2.0, "Wischen lenkt nach rechts (%.2f)" % current_scene.sim.target_x)
-	await tap(button("II"))
+	await key(KEY_LEFT, true)
+	await wait(20)
+	ok(current_scene.sim.target_x < 3.0, "Pfeiltaste lenkt nach links (%.2f)" % current_scene.sim.target_x)
+	await key(KEY_LEFT, false)
+	await key(KEY_ESCAPE, true)
+	await key(KEY_ESCAPE, false)
 	ok(paused, "Pause hält an")
 	await tap(button("Einstellungen"))
 	await tap(button("Wischen"))
@@ -66,6 +77,11 @@ func _run() -> void:
 	await tap(button("Fertig"))
 	await tap(button("Weiter"))
 	ok(not paused, "Weiter läuft")
+	await wait(30)      # Sensor mittelt zuerst die Ausgangshaltung
+	await key(KEY_RIGHT, true)
+	await wait(40)
+	ok(current_scene.sim.target_x > 3.0, "Simuliertes Kippen lenkt nach rechts (%.2f)" % current_scene.sim.target_x)
+	await key(KEY_RIGHT, false)
 	current_scene.sim.hurt(999)
 	for i in 400:
 		await process_frame
