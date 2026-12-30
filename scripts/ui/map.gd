@@ -1,7 +1,7 @@
 extends Node3D
-## Weltkarte: ein Pfad mit zehn Orten, die man nacheinander freispielt.
+## World map: a path of ten places that are unlocked one after another.
 
-const R := 1.1547      ## Außenradius eines Feldes
+const R := 1.1547      ## outer radius of a tile
 const ROWS := 34
 var cam := Camera3D.new()
 var cam_z := 0.0
@@ -61,14 +61,14 @@ func _ready() -> void:
 	bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	bar.offset_top = -150; bar.offset_bottom = -50
 	root.add_child(bar)
-	bar.add_child(Ui.button("Rüstkammer", func(): UpgradePanel.open(root, _refresh)))
-	bar.add_child(Ui.button("Einstellungen", func(): SettingsPanel.open(root, func(): pass)))
+	bar.add_child(Ui.button("Armory", func(): UpgradePanel.open(root, _refresh)))
+	bar.add_child(Ui.button("Settings", func(): SettingsPanel.open(root, _refresh)))
 	_refresh()
 	cam_z = spots[mini(SaveGame.unlocked, 10) - 1].z
 	_process(0.0)
 
 func _refresh() -> void:
-	coin_label.text = "%d Münzen" % SaveGame.coins
+	coin_label.text = Ui.t("%d coins") % SaveGame.coins
 
 func _choose(n: int) -> void:
 	if absf(_drag) > 14.0: return
@@ -76,14 +76,14 @@ func _choose(n: int) -> void:
 	var lv: LevelData = load(SaveGame.level_path(n))
 	var m := Ui.modal(root)
 	var v: VBoxContainer = m[1]
-	v.add_child(Ui.label("Level %d" % n, 32, Ui.DIM, true))
+	v.add_child(Ui.label(Ui.t("Level %d") % n, 32, Ui.DIM, true))
 	v.add_child(Ui.label(lv.title, 50, Ui.GOLD, true))
-	v.add_child(Ui.label("Am Ende wartet:\n%s" % lv.boss_name, 30, Ui.PAPER, true))
-	v.add_child(Ui.label("Belohnung: %d Münzen" % lv.reward, 28, Ui.PAPER, true))
-	v.add_child(Ui.button("Aufbrechen", func():
+	v.add_child(Ui.label(Ui.t("Waiting at the end:\n%s") % Ui.t(lv.boss_name), 30, Ui.PAPER, true))
+	v.add_child(Ui.label(Ui.t("Reward: %d coins") % lv.reward, 28, Ui.PAPER, true))
+	v.add_child(Ui.button("Set out", func():
 		SaveGame.current = n
 		get_tree().change_scene_to_file("res://scenes/battle.tscn"), 42))
-	v.add_child(Ui.button("Zurück", func(): m[0].queue_free(), 28))
+	v.add_child(Ui.button("Back", func(): m[0].queue_free(), 28))
 
 func _world() -> void:
 	var env := Environment.new()
@@ -124,13 +124,13 @@ func _world() -> void:
 			var id: String = pool[rng.randi() % pool.size()]
 			if id != "":
 				st.append_from(Stage.prop(id), 0, Transform3D(Basis(Vector3.UP, (rng.randi() % 6) * PI / 3), Vector3(x, lift, z)))
-	# Wahrzeichen neben einigen Orten
+	# Landmarks next to some places
 	for e in [[0, "h_building_church_green", 1.9], [3, "h_building_tower_A_yellow", -2.0], [5, "h_building_tower_A_yellow", 1.9], [1, "h_tent", 1.5], [7, "h_building_destroyed", -2.0]]:
 		var p: Vector3 = spots[e[0]]
 		st.append_from(Stage.prop(e[1]), 0, Transform3D(Basis(Vector3.UP, 0.4), p + Vector3(e[2], 0.05, -0.3)))
 	st.append_from(Stage.prop("h_building_castle_yellow"), 0, Transform3D(Basis().scaled(Vector3.ONE * 1.5), spots[9] + Vector3(0, 0, -3.6)))
 	add_child(Stage._mi(st.commit(), Stage.atlas("hexagon", Color(0.62, 0.86, 0.82))))
-	# Gepunkteter Weg, golden bis zum aktuellen Ort
+	# Dotted path, golden up to the current place
 	var dot := CylinderMesh.new()
 	dot.top_radius = 0.13; dot.bottom_radius = 0.13; dot.height = 0.08; dot.radial_segments = 10; dot.rings = 0
 	for lit in [true, false]:
@@ -148,7 +148,7 @@ func _world() -> void:
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mi.material_override = mat
 		add_child(mi)
-	# Heldin am aktuellen Ort
+	# Hero at the current place
 	var hero := CrowdRenderer.new("archer", "archer", 1, 0.62)
 	hero.begin(); hero.add(0, 0, 0, hero.anims["cheer"], 0.0); hero.finish()
 	_marker = hero

@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_qeuge")
-title = "Hof der Banner"
+title = "Court of Banners"
 theme = 1
 level_seed = 168
 slots = 18
@@ -17,6 +17,6 @@ recruits = 1.6
 chests = 2
 dividers = 2
 narrows = 1
-boss_name = "Bannerträger Ulf"
+boss_name = "Standard-Bearer Ulf"
 boss_hp = 3600.0
 reward = 110

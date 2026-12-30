@@ -1,28 +1,29 @@
 # NoWarr
 
-Crowd-Shooter für Android, Godot 4.8 (GDScript, Renderer Compatibility). Oberfläche und Kommentare auf Deutsch.
+Crowd shooter for Android and Linux, Godot 4.8 (GDScript, Compatibility renderer).
 
-## Regeln
-- Eigenständigkeit: keine Gestaltung, Namen, Texte oder Level aus „Total Battle“ übernehmen (keine blau-roten Einheitsfiguren, hellblauen +1-Wände, Zahlenfässer).
-- Nur Assets mit klarer freier Lizenz. Jedes Asset in `assets/CREDITS.md` eintragen.
-- Spiellogik (`scripts/sim`) kennt keine Nodes. Die Darstellung (`scripts/view`) liest nur Zustand und `events`.
+## Rules
+- Everything in the repository is in English: code, comments, tests, docs, commit messages.
+- UI texts: the English original in the code is the translation key, German lives in `locale/de.po`. Wrap formatted texts in `Ui.t()`; plain label and button texts are translated automatically. The tests fail if a translation is missing.
+- Stay distinct from "Total Battle": do not copy its look, names, texts or levels (no blue vs. red uniform figures, no light blue +1 walls, no numbered barrels).
+- Only use assets with a clear free license. List every asset in `assets/CREDITS.md`.
+- Game logic (`scripts/sim`) knows no nodes. The view (`scripts/view`) only reads state and `events`.
 
-## Entwickeln und Testen
-Ein Projekt für Linux und Android: gleicher Code, gleiche Szenen, gleicher Renderer. Entwickelt und geprüft wird unter Linux, der Android-Emulator ist nicht nötig.
-Plattformabfragen (`OS.has_feature("mobile")`) nur für Sensor und Bildschirmrand verwenden.
+## Developing and testing
+One project for Linux and Android: same code, same scenes, same renderer. Develop and test on Linux; the Android emulator is not needed.
+Use platform checks (`OS.has_feature("mobile")`) only for the sensor and the screen cutout.
 
-- Spielen: `godot --path .` (Maus ziehen, Pfeiltasten oder A/D, Esc = Pause; bei „Kippen“ simulieren die Tasten den Sensor)
-- **Alles prüfen: `tools/check.sh`** (Logik, Bedienung, Linux-Build, Bilder in `build/bilder/`)
-- Linux-Build: `godot --headless --path . --export-debug Linux build/NoWarr.x86_64`
+- Play: `godot --path .` (drag the mouse, arrow keys or A/D, Esc = pause; with tilt controls the keys simulate the sensor)
+- **Check everything: `tools/check.sh`** (logic, UI, Linux build, screenshots in `build/shots/`)
+- Logic only: `godot --headless --path . -s tests/run_tests.gd` (includes a bot that plays all levels)
+- UI only: `xvfb-run -a godot --path . --audio-driver Dummy --resolution 360x780 -s tests/ui_flow.gd`
+- Screenshot: `xvfb-run -a godot --path . --audio-driver Dummy --resolution 720x1560 -s tests/shot.gd -- battle 1 5,20 <folder>`
 
-## Befehle
-- Import: `godot --headless --path . --import`
-- Tests: `godot --headless --path . -s tests/run_tests.gd` (inkl. Bot, der alle Level durchspielt)
-- Bedientest mit Touch: `xvfb-run -a godot --path . --audio-driver Dummy --resolution 360x780 -s tests/ui_flow.gd`
-- Bild: `xvfb-run -a godot --path . --audio-driver Dummy --resolution 720x1560 -s tests/shot.gd -- battle 1 5,20 <ordner>`
-- APK: `godot --headless --path . --export-debug Handy build/NoWarr.apk` (arm64), Preset `Emulator` für x86_64
-- Level neu schreiben: `godot --headless --path . -s tools/make_levels.gd`
-- Figuren neu backen: `godot --headless --path . -s tools/bake_crowd.gd -- <ordner mit entpackten KayKit-Repos>`
+## Building
+- Linux: `godot --headless --path . --export-debug Linux build/NoWarr.x86_64`
+- Android: `godot --headless --path . --export-debug Phone build/NoWarr.apk` (arm64), preset `Emulator` for x86_64
+- Regenerate levels: `godot --headless --path . -s tools/make_levels.gd`
+- Rebake figures: `godot --headless --path . -s tools/bake_crowd.gd -- <folder with unpacked KayKit repos>`
 
-Godot, Export-Vorlagen und Export-Pfade richtet `tools/setup_export.sh` ein (Android-SDK unter `/opt/android-sdk` vorausgesetzt).
-Signiert wird mit `tools/debug.keystore`. Das ist ein reiner Debug-Schlüssel (Passwort `android`), damit sich Test-APKs überinstallieren lassen. Nie für den Play Store verwenden.
+`tools/setup_export.sh` installs Godot, the export templates and the export paths (expects the Android SDK in `/opt/android-sdk`).
+APKs are signed with `tools/debug.keystore`, a debug-only key (password `android`) so that test APKs can be installed over each other. Never use it for the Play Store.

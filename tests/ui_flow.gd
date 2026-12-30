@@ -1,5 +1,5 @@
 extends SceneTree
-## Bedient das Spiel mit echten Touch-Ereignissen: Karte -> Level 1 -> wischen -> Pause -> Einstellungen -> Karte.
+## Drives the game with real touch events: map -> level 1 -> swipe -> pause -> settings -> map.
 ## xvfb-run -a godot --path . --audio-driver Dummy --resolution 360x780 -s tests/ui_flow.gd
 var fails := 0
 
@@ -7,7 +7,7 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 func ok(c: bool, what: String) -> void:
-	print("ok      " if c else "FEHLER  ", what)
+	print("ok      " if c else "FAIL    ", what)
 	if not c: fails += 1
 
 func wait(n: int) -> void:
@@ -41,19 +41,27 @@ func _run() -> void:
 	await process_frame
 	var g := root.get_node("SaveGame")
 	g.path = "user://flow.json"; g.unlocked = 1; g.current = 1; g.coins = 100; g.tilt = false
+	g.set_language("en")
 	change_scene_to_file("res://scenes/map.tscn")
 	await wait(5)
-	await tap(button("Rüstkammer"))
+	await tap(button("Armory"))
 	await tap(button("40"))
-	ok(g.up.damage == 1 and g.coins == 60, "Upgrade per Tippen gekauft")
-	await tap(button("Fertig"))
+	ok(g.up.damage == 1 and g.coins == 60, "Upgrade bought by tapping")
+	await tap(button("Done"))
+	await tap(button("Settings"))
+	await tap(button("English"))
+	ok(g.lang == "de" and current_scene.coin_label.text == "60 coins", "Language switched to German")
+	ok(button("Kippen") == null and button("Wischen") != null, "Settings are shown in German")
+	await tap(button("Done"))
+	ok(current_scene.coin_label.text == "60 Münzen", "Map is shown in German")
+	g.set_language("en")
 	await tap(button("2"))
-	ok(button("Aufbrechen") == null, "Gesperrtes Level öffnet nicht")
+	ok(button("Set out") == null, "Locked level does not open")
 	await tap(button("1"))
-	ok(button("Aufbrechen") != null, "Level 1 öffnet das Fenster")
-	await tap(button("Aufbrechen"))
+	ok(button("Set out") != null, "Level 1 opens the dialog")
+	await tap(button("Set out"))
 	await wait(5)
-	ok(current_scene.name == "battle", "Kampf startet")
+	ok(current_scene.name == "battle", "Battle starts")
 	var p := Vector2(360, 1100)
 	await touch(p, true)
 	for i in 6:
@@ -63,32 +71,32 @@ func _run() -> void:
 		Input.parse_input_event(d)
 		await wait(1)
 	await touch(p, false)
-	ok(current_scene.sim.target_x > 2.0, "Wischen lenkt nach rechts (%.2f)" % current_scene.sim.target_x)
+	ok(current_scene.sim.target_x > 2.0, "Swiping steers right (%.2f)" % current_scene.sim.target_x)
 	await key(KEY_LEFT, true)
 	await wait(20)
-	ok(current_scene.sim.target_x < 3.0, "Pfeiltaste lenkt nach links (%.2f)" % current_scene.sim.target_x)
+	ok(current_scene.sim.target_x < 3.0, "Arrow key steers left (%.2f)" % current_scene.sim.target_x)
 	await key(KEY_LEFT, false)
 	await key(KEY_ESCAPE, true)
 	await key(KEY_ESCAPE, false)
-	ok(paused, "Pause hält an")
-	await tap(button("Einstellungen"))
-	await tap(button("Wischen"))
-	ok(g.tilt, "Kippen lässt sich in der Pause einschalten")
-	await tap(button("Fertig"))
-	await tap(button("Weiter"))
-	ok(not paused, "Weiter läuft")
-	await wait(30)      # Sensor mittelt zuerst die Ausgangshaltung
+	ok(paused, "Pause stops the game")
+	await tap(button("Settings"))
+	await tap(button("Swipe"))
+	ok(g.tilt, "Tilting can be enabled while paused")
+	await tap(button("Done"))
+	await tap(button("Continue"))
+	ok(not paused, "Continue resumes")
+	await wait(30)      # the sensor first averages the starting pose
 	await key(KEY_RIGHT, true)
 	await wait(40)
-	ok(current_scene.sim.target_x > 3.0, "Simuliertes Kippen lenkt nach rechts (%.2f)" % current_scene.sim.target_x)
+	ok(current_scene.sim.target_x > 3.0, "Simulated tilting steers right (%.2f)" % current_scene.sim.target_x)
 	await key(KEY_RIGHT, false)
 	current_scene.sim.hurt(999)
 	for i in 400:
 		await process_frame
-		if button("Noch einmal"): break
-	ok(button("Noch einmal") != null, "Niederlage zeigt Ergebnis")
-	await tap(button("Zur Karte"))
+		if button("Try again"): break
+	ok(button("Try again") != null, "Defeat shows the result")
+	await tap(button("To the map"))
 	await wait(4)
-	ok(current_scene.name == "map", "Zurück zur Karte")
+	ok(current_scene.name == "map", "Back to the map")
 	DirAccess.remove_absolute(g.path)
 	quit(1 if fails else 0)

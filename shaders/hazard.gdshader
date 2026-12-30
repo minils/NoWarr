@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
-// Warnfläche des Bosses: füllt sich, bis der Schlag trifft
+// Boss warning area: fills up until the strike lands
 uniform float fill = 0.0;
 uniform bool lane = false;
 uniform vec3 col : source_color = vec3(0.85, 0.2, 1.0);

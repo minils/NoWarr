@@ -1,5 +1,5 @@
 class_name Ui
-## Gemeinsamer Stil der Oberfläche: Nachtblau, Pergament, Gold.
+## Shared UI style: night blue, parchment, gold.
 
 const NIGHT := Color("1b1730")
 const GOLD := Color("f2b84b")
@@ -8,7 +8,11 @@ const MOSS := Color("5f9e4f")
 const VIOLET := Color("b65cff")
 const DIM := Color("8c84a8")
 const CLS_COL := [Color("8fd16a"), Color("f2b84b"), Color("7fd8ff")]
-const CLS_NAME := ["Schützin", "Ritter", "Magier"]
+const CLS_NAME := ["Archers", "Knights", "Mages"]
+
+## Translates a text. The English original is the key, other languages live in locale/*.po.
+static func t(text: String) -> String:
+	return TranslationServer.translate(text)
 
 static func theme() -> Theme:
 	var t := Theme.new()
@@ -70,7 +74,7 @@ static func root(layer: CanvasLayer) -> Control:
 	layer.add_child(c)
 	return c
 
-## Mittig stehendes Fenster mit abgedunkeltem Hintergrund. Gibt [Hülle, Inhalt] zurück.
+## Centered window on a dimmed background. Returns [shell, content].
 static func modal(parent: Control, width := 580.0) -> Array:
 	var shade := ColorRect.new()
 	shade.color = Color(0.03, 0.02, 0.08, 0.72)
@@ -87,7 +91,7 @@ static func modal(parent: Control, width := 580.0) -> Array:
 	p.add_child(v)
 	return [shade, v]
 
-## Oberer Rand unter Kamera-Aussparung und Statusleiste, in UI-Einheiten
+## Top margin below camera cutout and status bar, in UI units
 static func safe_top(node: Node) -> float:
 	var win := DisplayServer.window_get_size()
 	if win.y <= 0 or not OS.has_feature("mobile"): return 24.0

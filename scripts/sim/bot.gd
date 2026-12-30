@@ -1,9 +1,9 @@
 class_name Bot
 extends RefCounted
-## Einfacher Spieler für Tests, Balance und Vorschaubilder.
+## Simple player for tests, balancing and preview images.
 
 static func steer(s: BattleSim) -> float:
-	# 1. Angriffen des Bosses ausweichen
+	# 1. Dodge boss attacks
 	if not s.hazards.is_empty():
 		var best := s.sx
 		var best_cost := INF
@@ -15,10 +15,10 @@ static func steer(s: BattleSim) -> float:
 			if cost < best_cost:
 				best_cost = cost; best = x
 		return best
-	# 2. Verschlossene Truhe aufschießen, im letzten Moment ausweichen
+	# 2. Shoot sealed chests open, dodge at the last moment
 	for c in s.chests:
 		if c.z > -4.5 and c.z < 1.0: return -signf(c.x) * 2.5
-	# 3. Dichte der Gegner je Spur
+	# 3. Enemy density per lane
 	var lanes := PackedFloat32Array(); lanes.resize(9)
 	var danger := 0.0
 	for i in s.en:

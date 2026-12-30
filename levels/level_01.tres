@@ -4,11 +4,11 @@
 
 [resource]
 script = ExtResource("1_xsp1e")
-title = "Friedhofstor"
+title = "Graveyard Gate"
 level_seed = 100
 slots = 13
 horde = 11
 horde_growth = 1.2
 recruits = 1.5
-boss_name = "Torwächter Morn"
+boss_name = "Gatekeeper Morn"
 boss_hp = 700.0

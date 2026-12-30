@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Erzeugt die selbst komponierte Musik und einige Effekte (benötigt numpy, ffmpeg)."""
+"""Generates the self-composed music and some effects (needs numpy and ffmpeg)."""
 import subprocess, sys, os
 import numpy as np
 SR = 44100
@@ -38,7 +38,7 @@ def song(name, bpm, chords, arp, melody, drums):
     b = 60 / bpm; bars = len(chords); L = int(bars * 4 * b * SR)
     mix = np.zeros((L, 2))
     def put(sig, beat, vol, pan=0.0):
-        i = int(beat * b * SR); idx = (i + np.arange(len(sig))) % L   # nahtlose Schleife
+        i = int(beat * b * SR); idx = (i + np.arange(len(sig))) % L   # seamless loop
         np.add.at(mix[:, 0], idx, sig * vol * (1 - max(0, pan))); np.add.at(mix[:, 1], idx, sig * vol * (1 + min(0, pan)))
     for i, ch in enumerate(chords):
         for m in ch: put(pad(m, 4 * b + .4), i * 4, .22)
@@ -52,13 +52,13 @@ def song(name, bpm, chords, arp, melody, drums):
     for dl, g in ((.29, .28), (.47, .18)): e += np.roll(mix[:, ::-1], int(dl * SR), 0) * g
     save(name, mix + e)
 
-# a-Moll, ruhig: Karte
+# A minor, calm: map
 A = [57, 60, 64]; F = [53, 57, 60]; C = [55, 60, 64]; G = [55, 59, 62]; D = [57, 62, 65]; E = [56, 59, 64]
 song("music_map", 84, [A, F, C, G, A, D, E, E], [0, 1, 2, 4, 2, 1, 3, 2],
      [(0, 76, 2), (2, 74, 1), (3, 72, 1), (4, 69, 3), (8, 72, 1.5), (9.5, 74, .5), (10, 76, 2), (12, 74, 3.5),
       (16, 76, 1.5), (17.5, 77, .5), (18, 79, 1), (19, 76, 1), (20, 77, 2), (22, 74, 2), (24, 71, 2), (26, 74, 1), (27, 72, 1), (28, 71, 3.5)],
      [(0, "k", .5), (2.5, "k", .3), (1, "s", .15), (3, "s", .15)])
-# d-Moll, treibend: Kampf
+# D minor, driving: battle
 d = [50, 57, 62]; b_ = [46, 53, 58]; c = [48, 55, 60]; g = [43, 55, 58]; a = [45, 52, 61]
 song("music_battle", 132, [d, d, b_, c, d, d, g, a, b_, c, d, d, g, g, a, a], [3, 4, 5, 4, 3, 5, 4, 5],
      [(0, 74, 1.5), (1.5, 77, .5), (2, 81, 2), (4, 79, 1), (5, 77, 1), (6, 74, 2), (8, 77, 1.5), (9.5, 74, .5), (10, 70, 2), (12, 72, 1), (13, 76, 1), (14, 79, 2),

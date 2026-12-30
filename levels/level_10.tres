@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_dld0a")
-title = "Thron der Stille"
+title = "Throne of Silence"
 theme = 2
 level_seed = 253
 slots = 23
@@ -17,6 +17,6 @@ recruits = 1.7
 chests = 4
 dividers = 2
 narrows = 2
-boss_name = "Der Namenlose König"
+boss_name = "The Nameless King"
 boss_hp = 14000.0
 reward = 300

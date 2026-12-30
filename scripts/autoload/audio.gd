@@ -1,5 +1,5 @@
 extends Node
-## Tonausgabe mit begrenzter Häufigkeit, damit hunderte Treffer nicht übersteuern.
+## Rate-limited sound output so that hundreds of hits do not clip.
 
 const SFX := {
 	"shot": ["shot", -15.0, 0.075], "kill": ["bone", -11.0, 0.05], "loss": ["enemy_hurt", -7.0, 0.12],

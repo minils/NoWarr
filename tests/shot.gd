@@ -1,5 +1,5 @@
 extends SceneTree
-## Vorschaubilder: xvfb-run godot --path . -s tests/shot.gd -- <szene> <level> <sekunden,...> <zielordner>
+## Preview images: xvfb-run godot --path . -s tests/shot.gd -- <scene> <level> <seconds,...> <output folder>
 func _initialize() -> void:
 	var a := OS.get_cmdline_user_args()
 	_run.call_deferred(a[0], int(a[1]), a[2].split(","), a[3])

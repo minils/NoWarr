@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installiert Godot 4.8 mit Vorlagen für Android und Linux und trägt die Export-Pfade ein. Wiederholbar.
+# Installs Godot 4.8 with export templates for Android and Linux and writes the export paths. Safe to rerun.
 set -e
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 V=4.8-stable

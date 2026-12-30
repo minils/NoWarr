@@ -1,6 +1,6 @@
 class_name Fx
 extends MultiMeshInstance3D
-## Kleiner Partikeltopf auf der CPU: Funken, Knochensplitter, Zauberringe.
+## Small CPU particle pool: sparks, bone splinters, magic bursts.
 
 const CAP := 260
 var _p := PackedVector3Array()

@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
-// Spielt gebackene Animationen ab. INSTANCE_CUSTOM: Startzeile, Bildzahl (<0 = Standbild), Phase, Aufblitzen
+// Plays baked animations. INSTANCE_CUSTOM: first row, frame count (<0 = still frame), phase, flash
 
 uniform highp sampler2D pos_tex : filter_nearest, repeat_disable;
 uniform sampler2D nrm_tex : filter_nearest, repeat_disable;

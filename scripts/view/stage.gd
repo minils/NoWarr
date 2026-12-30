@@ -1,6 +1,6 @@
 class_name Stage
 extends Node3D
-## Umgebung eines Levels: wiederverwendete Streckenstücke, Licht, Nebel.
+## Level environment: recycled track chunks, light and fog.
 
 const CHUNK := 16.0
 const COUNT := 7
@@ -90,11 +90,11 @@ func _make_chunk(rng: RandomNumberGenerator, mat: Material, hexmat: Material, lo
 			var id: String = look.floor[rng.randi() % look.floor.size()] if c != 1 else look.floor[0]
 			var y := -0.1 if theme == 0 else -0.05
 			st.append_from(prop(id), 0, Transform3D(Basis(Vector3.UP, (rng.randi() % 4) * PI / 2), Vector3((c - 1) * 4.0, y, -r * 4.0 - 2.0)))
-	var fence := prop("h_fence_stone_straight").get_aabb().get_center()   # Modell sitzt am Feldrand
+	var fence := prop("h_fence_stone_straight").get_aabb().get_center()   # model sits at the tile edge
 	for side in [-1.0, 1.0]:
 		match theme:
 			0:
-				# Friedhof: Steinzaun, Bäume, Grabsteine
+				# Graveyard: stone fence, trees, tombstones
 				for k in 5:
 					if rng.randf() < 0.85:
 						sh.append_from(prop("h_fence_stone_straight"), 0, _t(side * 6.1 - fence.x * 2.8, 0, -k * 3.2 - 1.6 - fence.z * 2.8, 0.0, 2.8)); hex_used = true
@@ -106,7 +106,7 @@ func _make_chunk(rng: RandomNumberGenerator, mat: Material, hexmat: Material, lo
 				if rng.randf() < 0.35:
 					st.append_from(prop("d_rubble_half"), 0, _t(side * 9.0, -0.3, -8, rng.randf() * TAU, 0.9))
 			1:
-				# Burgruine: niedrige, teils zerbrochene Mauern und Banner
+				# Castle ruin: low, partly broken walls and banners
 				for k in 4:
 					var id: String = ["d_wall", "d_wall_broken", "d_wall_cracked", "d_wall_arched", "d_wall_broken"][rng.randi() % 5]
 					st.append_from(prop(id), 0, _t(side * 6.7, -1.7, -k * 4.0 - 2.0, side * PI / 2, 1.0))
@@ -115,7 +115,7 @@ func _make_chunk(rng: RandomNumberGenerator, mat: Material, hexmat: Material, lo
 				if rng.randf() < 0.6:
 					st.append_from(prop("d_rubble_large"), 0, _t(side * 10.5, -1.0, -8, rng.randf() * TAU, 1.0))
 			2:
-				# Gruft: Pfeiler und Kerzen über dem Abgrund
+				# Crypt: pillars and candles above the abyss
 				for k in 2:
 					st.append_from(prop("d_pillar_decorated"), 0, _t(side * 6.9, -0.4, -k * 8.0 - 2.0, side * PI / 2, 1.0))
 					st.append_from(prop("d_barrier_column"), 0, _t(side * 6.0, -0.2, -k * 8.0 - 6.0, PI / 2, 0.8))

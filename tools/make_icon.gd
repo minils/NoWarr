@@ -1,5 +1,5 @@
 extends SceneTree
-## Rendert das App-Icon aus der eigenen Spielszene: xvfb-run godot --path . -s tools/make_icon.gd
+## Renders the app icon from the game's own scene: xvfb-run godot --path . -s tools/make_icon.gd
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -20,7 +20,7 @@ func _run() -> void:
 	for i in 6: await process_frame
 	await RenderingServer.frame_post_draw
 	vp.get_texture().get_image().save_png("res://assets/tex/icon.png")
-	# Adaptives Icon: weiter weg, weil Launcher den Rand abschneiden
+	# Adaptive icon: further away, because launchers crop the edges
 	vp.size = Vector2i(432, 432); c.fov = 47
 	for i in 4: await process_frame
 	await RenderingServer.frame_post_draw

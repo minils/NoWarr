@@ -1,6 +1,6 @@
 class_name CrowdRenderer
 extends MultiMeshInstance3D
-## Zeichnet beliebig viele Figuren einer Art in einem Aufruf.
+## Draws any number of figures of one kind in a single draw call.
 
 const STRIDE := 16
 var anims := {}
@@ -36,7 +36,7 @@ func _init(id: String, tex: String, cap: int, scl: float, params := {}) -> void:
 func begin() -> void:
 	_n = 0
 
-## dir = 1 blickt zur Kamera, -1 von ihr weg. Mit frame >= 0 wird ein Standbild gezeigt.
+## dir = 1 faces the camera, -1 faces away. With still = true, phase is a fixed frame.
 func add(x: float, y: float, z: float, anim: Vector2i, phase: float, flash := 0.0, dir := 1.0, scl := 1.0, still := false) -> void:
 	if _n >= capacity: return
 	var s := scale_f * scl

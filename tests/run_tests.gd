@@ -7,7 +7,7 @@ func ok(cond: bool, what: String) -> void:
 	checks += 1
 	if not cond:
 		fails += 1
-		printerr("FEHLER: ", what)
+		printerr("FAIL: ", what)
 
 func empty_level() -> LevelData:
 	var l := LevelData.new()
@@ -26,20 +26,21 @@ func _initialize() -> void:
 	_units()
 	_save()
 	_tilt()
+	_translations()
 	_levels()
-	print("%d Prüfungen, %d Fehler" % [checks, fails])
+	print("%d checks, %d failures" % [checks, fails])
 	quit(1 if fails else 0)
 
 func _units() -> void:
 	var s := sim()
-	ok(s.total() == 1, "Start mit einem Krieger")
+	ok(s.total() == 1, "Start with one warrior")
 	s.recruits.append({"id": 1, "x": 0.0, "z": -3.0, "cls": 0, "n": 1})
 	run(s, 1.0)
-	ok(s.total() == 2 and s.recruits.is_empty(), "+1 gibt einen Krieger")
+	ok(s.total() == 2 and s.recruits.is_empty(), "+1 adds a warrior")
 	s = sim(); s.recruits.append({"id": 1, "x": 4.0, "z": -3.0, "cls": 0, "n": 1}); s.target_x = -4.0
 	run(s, 1.0)
-	ok(s.total() == 1, "Rekrut auf der anderen Seite zählt nicht")
-	# Mehr Krieger = mehr Schüsse
+	ok(s.total() == 1, "Recruit on the other side does not count")
+	# More warriors = more shots
 	var a := sim(); var b := sim(); b.gain(0, 9)
 	var na := 0; var nb := 0
 	for i in 90:
@@ -48,77 +49,98 @@ func _units() -> void:
 	var da := 0.0; var db := 0.0
 	for i in a.bn: da += a.bdmg[i]
 	for i in b.bn: db += b.bdmg[i]
-	ok(na > 0 and db > da * 6.0, "Mehr Krieger schießen mehr (%.0f zu %.0f)" % [da, db])
-	# Gegner sterben durch Beschuss
+	ok(na > 0 and db > da * 6.0, "More warriors shoot more (%.0f vs %.0f)" % [da, db])
+	# Enemies die from shots
 	s = sim(); s.add_enemy(0, -20, 0); run(s, 2.0)
-	ok(s.en == 0 and s.kills == 1 and s.total() == 1, "Gegner wird erschossen")
-	# Berührung kostet Krieger
+	ok(s.en == 0 and s.kills == 1 and s.total() == 1, "Enemy is shot")
+	# Contact costs warriors
 	s = sim(); s.gain(0, 4); s.add_enemy(0, -0.8, 0); s.step()
-	ok(s.total() == 4 and s.en == 0, "Berührung kostet einen Krieger")
-	# Ritter fängt drei Treffer ab
+	ok(s.total() == 4 and s.en == 0, "Contact costs one warrior")
+	# A knight absorbs three hits
 	s = sim(); s.gain(1, 1); s.hurt(2)
-	ok(s.total() == 2, "Ritter hält zwei Treffer aus")
+	ok(s.total() == 2, "Knight survives two hits")
 	s.hurt(1)
-	ok(s.count[1] == 0 and s.count[0] == 1, "Ritter fällt beim dritten Treffer")
+	ok(s.count[1] == 0 and s.count[0] == 1, "Knight falls on the third hit")
 	s.hurt(1)
-	ok(s.state == BattleSim.State.LOST, "Ohne Krieger verloren")
-	# Magier trifft Fläche
+	ok(s.state == BattleSim.State.LOST, "Lost without warriors")
+	# Mages hit an area
 	s = sim(); s.count = [0, 0, 1]; s._reform()
 	for x in [-0.8, 0.0, 0.8]: s.add_enemy(x, -8, 0)
 	s._burst(0, -8, 5.0); s._move_bullets()
-	ok(s.en == 0, "Magier trifft mehrere Gegner")
-	# Truhe
+	ok(s.en == 0, "Mage hits several enemies")
+	# Chest
 	s = sim(); s.chests.append({"id": 1, "x": 0.0, "z": -20.0, "hp": 3.0, "max": 3.0, "flash": 0.0}); run(s, 3.0)
-	ok(s.weapon == 1 and s.chests.is_empty() and s.total() == 1, "Truhe gibt Waffe")
+	ok(s.weapon == 1 and s.chests.is_empty() and s.total() == 1, "Chest grants a weapon")
 	s = sim(); s.gain(0, 9); s.chests.append({"id": 1, "x": 0.0, "z": -3.0, "hp": 9999.0, "max": 9999.0, "flash": 0.0}); run(s, 1.0)
-	ok(s.weapon == 0 and s.total() == 7, "Ungeöffnete Truhe kostet Krieger")
-	# Mauer
+	ok(s.weapon == 0 and s.total() == 7, "Unopened chest costs warriors")
+	# Wall
 	s = sim(); s.walls.append({"id": 1, "x0": -0.5, "x1": 0.5, "z": 2.0, "len": 20.0}); s.target_x = 0.0; s.sx = 0.2; run(s, 0.3)
-	ok(absf(s.sx) >= 0.89, "Mauer schiebt den Trupp zur Seite")
+	ok(absf(s.sx) >= 0.89, "Wall pushes the squad aside")
 	s = sim(); s.sx = 0.0; s.walls.append({"id": 1, "x0": -0.5, "x1": 0.5, "z": -8.0, "len": 2.0}); s.add_enemy(0, -30, 0)
 	for i in 20: s.step()
-	ok(s.ehp[0] == s.E_HP[0], "Mauer hält Geschosse auf")
+	ok(s.ehp[0] == s.E_HP[0], "Wall stops projectiles")
 	# Boss
 	s = sim(); s.travelled = s.length; run(s, 9.0)
-	ok(s.state == BattleSim.State.WON and s.coins >= s.level.reward, "Boss besiegt gibt Sieg und Münzen")
+	ok(s.state == BattleSim.State.WON and s.coins >= s.level.reward, "Defeating the boss grants victory and coins")
 	s = sim(); s.level.boss_hp = 1e9; s.gain(0, 30); s.travelled = s.length; run(s, 90.0)
-	ok(s.state == BattleSim.State.LOST, "Unbesiegter Boss überrennt den Trupp")
+	ok(s.state == BattleSim.State.LOST, "An undefeated boss overruns the squad")
 	s = sim(); s.gain(0, 19); s.hazards.append({"id": 1, "kind": 0, "x": 0.0, "z": 0.0, "r": 1.5, "t": 0.1, "max": 1.0}); run(s, 0.3)
-	ok(s.total() < 20, "Bannkreis trifft")
+	ok(s.total() < 20, "Hex circle hits")
 	s = sim(); s.gain(0, 3); s.sx = -3.5; s.target_x = -3.5; s.hazards.append({"id": 1, "kind": 0, "x": 3.0, "z": 0.0, "r": 1.5, "t": 0.1, "max": 1.0}); run(s, 0.3)
-	ok(s.total() == 4, "Ausweichen hilft")
-	ok(sim({"start": 3}).total() == 4, "Upgrade Startkrieger")
+	ok(s.total() == 4, "Dodging helps")
+	ok(sim({"start": 3}).total() == 4, "Starting warriors upgrade")
 
 func _save() -> void:
 	var S = load("res://scripts/autoload/save_game.gd")
 	var g = S.new(); g.path = "user://test_save.json"
 	DirAccess.remove_absolute(g.path)
-	ok(g.unlocked == 1, "Nur Level 1 frei")
-	g.finish(1, false, 10); ok(g.unlocked == 1 and g.coins == 10, "Niederlage schaltet nichts frei")
-	g.finish(1, true, 100); ok(g.unlocked == 2, "Sieg schaltet Level 2 frei")
-	ok(g.buy("damage") and g.coins == 70 and g.up.damage == 1, "Upgrade kaufen")
-	g.coins = 0; ok(not g.buy("rate"), "Ohne Münzen kein Kauf")
-	g.coins = 7; g.tilt = true; g.tilt_sens = 5; g.save_game()
+	ok(g.unlocked == 1, "Only level 1 is unlocked")
+	g.finish(1, false, 10); ok(g.unlocked == 1 and g.coins == 10, "Defeat unlocks nothing")
+	g.finish(1, true, 100); ok(g.unlocked == 2, "Victory unlocks level 2")
+	ok(g.buy("damage") and g.coins == 70 and g.up.damage == 1, "Buy an upgrade")
+	g.coins = 0; ok(not g.buy("rate"), "No purchase without coins")
+	g.coins = 7; g.tilt = true; g.tilt_sens = 5; g.lang = "de"; g.save_game()
 	var h = S.new(); h.path = g.path; h.load_game()
-	ok(h.unlocked == 2 and h.coins == 7 and h.up.damage == 1 and h.tilt and h.tilt_sens == 5, "Speichern und Laden")
-	FileAccess.open(g.path, FileAccess.WRITE).store_string("kaputt{")
-	var k = S.new(); k.path = g.path; k.load_game(); ok(k.unlocked == 1, "Kaputter Spielstand stürzt nicht ab")
+	ok(h.unlocked == 2 and h.coins == 7 and h.up.damage == 1 and h.tilt and h.tilt_sens == 5 and h.lang == "de", "Save and load")
+	FileAccess.open(g.path, FileAccess.WRITE).store_string("broken{")
+	var k = S.new(); k.path = g.path; k.load_game(); ok(k.unlocked == 1, "Corrupt save does not crash")
 	DirAccess.remove_absolute(g.path)
 	g.free(); h.free(); k.free()
 
 func _tilt() -> void:
 	var up := Vector3(0, -9.8, 0)
 	var right := up.rotated(Vector3(0, 0, 1), deg_to_rad(20))
-	ok(Tilt.roll(right) > 19.0, "Rechte Kante unten ist positiv")
-	ok(Tilt.to_target(0.8, 3) == 0.0, "Kleine Wackler werden ignoriert")
-	ok(Tilt.to_target(40, 3) == BattleSim.HALF and Tilt.to_target(-40, 3) == -BattleSim.HALF, "Volle Neigung reicht bis zum Rand")
-	ok(Tilt.to_target(8, 5) > Tilt.to_target(8, 1), "Empfindlichkeit wirkt")
+	ok(Tilt.roll(right) > 19.0, "Right edge down is positive")
+	ok(Tilt.to_target(0.8, 3) == 0.0, "Small wobbles are ignored")
+	ok(Tilt.to_target(40, 3) == BattleSim.HALF and Tilt.to_target(-40, 3) == -BattleSim.HALF, "Full tilt reaches the edge")
+	ok(Tilt.to_target(8, 5) > Tilt.to_target(8, 1), "Sensitivity has an effect")
 	var t := Tilt.new()
-	ok(is_nan(t.update(Vector3.ZERO, 0.02, 3)), "Ohne Sensor bleibt Wischen aktiv")
+	ok(is_nan(t.update(Vector3.ZERO, 0.02, 3)), "Swiping stays active without a sensor")
 	for i in 30: t.update(right, 0.02, 3)
-	ok(absf(t.update(right, 0.02, 3)) < 0.01, "Starthaltung ist die Mitte")
+	ok(absf(t.update(right, 0.02, 3)) < 0.01, "Starting pose is the center")
 	for i in 60: t.update(up, 0.02, 3)
-	ok(t.update(up, 0.02, 3) < -4.0, "Zurückkippen lenkt nach links")
+	ok(t.update(up, 0.02, 3) < -4.0, "Tilting back steers left")
+
+## Every text shown in the game needs a German translation.
+func _translations() -> void:
+	var de := TranslationServer.get_translation_object("de")
+	var texts := {}
+	var S = load("res://scripts/autoload/save_game.gd")
+	for id in S.UPGRADES:
+		texts[S.UPGRADES[id].name] = 1; texts[S.UPGRADES[id].text] = 1
+	for x in BattleSim.WEAPONS + load("res://scripts/ui/ui.gd").CLS_NAME: texts[x] = 1
+	for n in range(1, 11):
+		var lv: LevelData = load("res://levels/level_%02d.tres" % n)
+		texts[lv.title] = 1; texts[lv.boss_name] = 1
+	var re := RegEx.create_from_string("Ui\\.(?:t|label|button)\\(\"((?:[^\"\\\\]|\\\\.)*)\"")
+	for dir in ["ui", "view"]:
+		for f in DirAccess.get_files_at("res://scripts/" + dir):
+			if not f.ends_with(".gd"): continue
+			for m in re.search_all(FileAccess.get_file_as_string("res://scripts/%s/%s" % [dir, f])):
+				texts[m.get_string(1).c_unescape()] = 1
+	for skip in ["", "0", "II", "NoWarr", "%s  %d/%d"]: texts.erase(skip)
+	ok(texts.size() > 60, "Texts found (%d)" % texts.size())
+	for x in texts: ok(de.get_message(x) != "", "German translation for: " + x)
 
 func play(lv: LevelData, up: Dictionary, use_bot: bool) -> BattleSim:
 	var s := BattleSim.new(lv, up)
@@ -129,12 +151,12 @@ func play(lv: LevelData, up: Dictionary, use_bot: bool) -> BattleSim:
 	return s
 
 func _levels() -> void:
-	# Der Bot spielt die Karte von vorn durch und kauft wie ein Spieler Upgrades.
+	# The bot plays through the map from the start and buys upgrades like a player.
 	var g = load("res://scripts/autoload/save_game.gd").new(); g.path = "user://test_bot.json"
 	for n in range(1, 11):
 		var lv: LevelData = load("res://levels/level_%02d.tres" % n)
 		var idle := play(lv, g.up, false)
-		ok(idle.state == BattleSim.State.LOST, "Level %d nicht durch Stillstehen gewinnbar" % n)
+		ok(idle.state == BattleSim.State.LOST, "Level %d cannot be won by standing still" % n)
 		var tries := 0
 		var s: BattleSim
 		var t0 := Time.get_ticks_usec()
@@ -145,8 +167,8 @@ func _levels() -> void:
 			for id in ["damage", "rate", "start", "damage", "rate", "damage"]: g.buy(id)
 			if s.state == BattleSim.State.WON: break
 		var ms := (Time.get_ticks_usec() - t0) / 1000.0
-		ok(s.state == BattleSim.State.WON, "Level %d ist gewinnbar" % n)
-		print("Level %2d: Versuche %d, Zeit %.0fs, Trupp max %d Ende %d, Waffe %d, Kills %d, Fortschritt %.2f, Münzen %d, Upgrades %s, DPS %.0f, %.2f ms/Schritt" % [
+		ok(s.state == BattleSim.State.WON, "Level %d is winnable" % n)
+		print("Level %2d: tries %d, time %.0fs, squad max %d end %d, weapon %d, kills %d, progress %.2f, coins %d, upgrades %s, DPS %.0f, %.2f ms/step" % [
 			n, tries, s.time, s.peak, s.total(), s.weapon, s.kills, s.progress(), g.coins, g.up.values(), s.dps(), ms / (s.time * 30.0 * tries)])
 	DirAccess.remove_absolute(g.path)
 	g.free()

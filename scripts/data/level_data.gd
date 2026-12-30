@@ -1,23 +1,23 @@
 class_name LevelData
 extends Resource
-## Beschreibt ein Level. build_events() erzeugt daraus reproduzierbar die Strecke.
+## Describes a level. build_events() reproducibly generates the track from it.
 
 enum Place { GRAVEYARD, RUIN, CRYPT }
 
 @export var title := ""
 @export var theme: Place = Place.GRAVEYARD
 @export var level_seed := 1
-@export var slots := 12            ## Anzahl Abschnitte vor dem Boss
-@export var horde := 10            ## Gegner pro Abschnitt am Anfang
-@export var horde_growth := 1.5    ## Zuwachs bis zum Ende (1.5 = +150 %)
+@export var slots := 12            ## number of sections before the boss
+@export var horde := 10            ## enemies per section at the start
+@export var horde_growth := 1.5    ## growth towards the end (1.5 = +150%)
 @export var enemy_hp := 1.0
-@export var brutes := 0.0          ## Anteil schwerer Gegner
-@export var runners := 0.0         ## Anteil schneller Gegner
-@export var recruits := 1.8        ## Rekruten-Lager pro Abschnitt
+@export var brutes := 0.0          ## share of heavy enemies
+@export var runners := 0.0         ## share of fast enemies
+@export var recruits := 1.8        ## recruit camps per section
 @export var chests := 1
-@export var dividers := 0          ## Gabelungen
-@export var narrows := 0           ## Engstellen
-@export var boss_kind := 0         ## 0 Skelettritter, 1 Nekromant
+@export var dividers := 0          ## forks
+@export var narrows := 0           ## narrow passages
+@export var boss_kind := 0         ## 0 skeleton knight, 1 necromancer
 @export var boss_name := ""
 @export var boss_hp := 120.0
 @export var reward := 40
@@ -42,7 +42,7 @@ func build_events() -> Array:
 		var side := -last_side if rng.randf() < 0.7 else last_side
 		last_side = side
 		var kind: String = special.get(i, "")
-		# Lager auf der einen Seite ...
+		# Camps on one side ...
 		var camps := int(recruits) + (1 if rng.randf() < fmod(recruits, 1.0) else 0)
 		if i < 2: camps = maxi(camps, 3 - i)
 		for c in camps:
@@ -52,10 +52,10 @@ func build_events() -> Array:
 			elif i > 0 and roll > 0.55: cls = 1
 			out.append({"t": "recruit", "d": d + c * 3.2, "x": -side * rng.randf_range(2.3, 3.7),
 				"cls": cls, "n": 2 if rng.randf() < 0.08 + 0.02 * i or (i == 0 and enemy_hp > 1.2) else 1})
-		# ... Horde auf der anderen
+		# ... the horde on the other
 		var f := i / maxf(1.0, slots - 1.0)
 		var n := roundi(horde * (1.0 + horde_growth * f))
-		if i == 0: n = 4          # sanfter Einstieg, denn man beginnt mit einem Krieger
+		if i == 0: n = 4          # gentle start, since you begin with a single warrior
 		elif i < 4: n = roundi(n * (0.4 + 0.15 * i))
 		var hp := lerpf(1.0, enemy_hp, minf(1.0, i / 5.0))
 		if kind == "chest":

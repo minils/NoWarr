@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_6exii")
-title = "Stille Gräber"
+title = "Silent Graves"
 level_seed = 117
 slots = 15
 horde = 15
@@ -12,6 +12,6 @@ horde_growth = 1.6
 runners = 0.05
 recruits = 1.5
 dividers = 1
-boss_name = "Grabritter Osric"
+boss_name = "Grave Knight Osric"
 boss_hp = 1100.0
 reward = 55

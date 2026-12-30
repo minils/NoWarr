@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_kjwko")
-title = "Halle der Knochen"
+title = "Hall of Bones"
 theme = 2
 level_seed = 219
 slots = 20
@@ -17,6 +17,6 @@ recruits = 1.6
 chests = 3
 dividers = 2
 narrows = 2
-boss_name = "Knochenfürst Brakk"
+boss_name = "Bone Lord Brakk"
 boss_hp = 8000.0
 reward = 180

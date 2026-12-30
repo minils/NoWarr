@@ -1,9 +1,9 @@
 extends Node3D
-## Zeigt einen Kampf an und reicht Eingaben an BattleSim weiter.
+## Shows a battle and forwards input to BattleSim.
 
 var sim: BattleSim
 var level: LevelData
-var autoplay := false        ## Bot steuert (Vorschaubilder)
+var autoplay := false        ## driven by the bot (preview images)
 var stage: Stage
 var cam := Camera3D.new()
 var heroes: Array[CrowdRenderer] = []
@@ -14,7 +14,7 @@ var bolts: MultiMeshInstance3D
 var coins: MultiMeshInstance3D
 var blobs: MultiMeshInstance3D
 var dying: Array = []
-var camps := {}              ## Nummer -> Node3D
+var camps := {}              ## id -> Node3D
 var chest_nodes := {}
 var wall_nodes := {}
 var hazard_nodes := {}
@@ -110,7 +110,7 @@ func _make_batches() -> void:
 	blobs = _batch(pm, sm, BLOBS, false)
 	_blob_buf.resize(BLOBS * 12)
 
-# --- Oberfläche -------------------------------------------------------------
+# --- User interface -------------------------------------------------------------
 
 func _bar(col: Color, h: float) -> ProgressBar:
 	var b := ProgressBar.new()
@@ -181,7 +181,7 @@ func _make_hud() -> void:
 	lbl_fps.offset_top = -30; lbl_fps.offset_left = 10
 	lbl_fps.visible = OS.is_debug_build()
 	root.add_child(lbl_fps)
-	if SaveGame.current == 1: _say("Kippe das Handy, um\nden Trupp zu lenken" if SaveGame.tilt else "Wische, um den\nTrupp zu lenken", 4.0)
+	if SaveGame.current == 1: _say(Ui.t("Tilt the phone\nto steer your squad") if SaveGame.tilt else Ui.t("Swipe to steer\nyour squad"), 4.0)
 
 func _say(text: String, secs := 1.8) -> void:
 	lbl_msg.text = text
@@ -194,12 +194,12 @@ func _pause() -> void:
 	m[0].process_mode = Node.PROCESS_MODE_ALWAYS
 	var v: VBoxContainer = m[1]
 	v.add_child(Ui.label("Pause", 52, Ui.GOLD, true))
-	v.add_child(Ui.button("Weiter", func():
+	v.add_child(Ui.button("Continue", func():
 		get_tree().paused = false
 		tilt.recalibrate()
 		m[0].queue_free()))
-	v.add_child(Ui.button("Einstellungen", func(): SettingsPanel.open(root, func(): pass), 28))
-	v.add_child(Ui.button("Zur Karte", _to_map, 28))
+	v.add_child(Ui.button("Settings", func(): SettingsPanel.open(root, func(): pass), 28))
+	v.add_child(Ui.button("To the map", _to_map, 28))
 
 func _to_map() -> void:
 	get_tree().paused = false
@@ -216,18 +216,18 @@ func _finish() -> void:
 func _result(won: bool, earned: int) -> void:
 	var m := Ui.modal(root)
 	var v: VBoxContainer = m[1]
-	v.add_child(Ui.label("Sieg!" if won else "Gefallen", 64, Ui.GOLD if won else Color("e27a7a"), true))
-	if won: v.add_child(Ui.label("%s ist besiegt." % level.boss_name, 28, Ui.PAPER, true))
-	else: v.add_child(Ui.label("%d %% der Strecke geschafft" % roundi(sim.progress() * 100), 28, Ui.PAPER, true))
-	v.add_child(Ui.label("+%d Münzen\n%d Skelette zerschlagen\nGrößter Trupp: %d" % [earned, sim.kills, sim.peak], 32, Ui.PAPER, true))
+	v.add_child(Ui.label(Ui.t("Victory!") if won else Ui.t("Fallen"), 64, Ui.GOLD if won else Color("e27a7a"), true))
+	if won: v.add_child(Ui.label(Ui.t("%s is defeated.") % Ui.t(level.boss_name), 28, Ui.PAPER, true))
+	else: v.add_child(Ui.label(Ui.t("%d%% of the way completed") % roundi(sim.progress() * 100), 28, Ui.PAPER, true))
+	v.add_child(Ui.label(Ui.t("+%d coins\n%d skeletons smashed\nLargest squad: %d") % [earned, sim.kills, sim.peak], 32, Ui.PAPER, true))
 	if won and SaveGame.current < SaveGame.LEVELS:
-		v.add_child(Ui.button("Nächstes Level", func():
+		v.add_child(Ui.button("Next level", func():
 			SaveGame.current += 1
 			get_tree().reload_current_scene()))
 	else:
-		v.add_child(Ui.button("Noch einmal", func(): get_tree().reload_current_scene()))
-	v.add_child(Ui.button("Rüstkammer", func(): UpgradePanel.open(root, func(): pass)))
-	v.add_child(Ui.button("Zur Karte", _to_map, 28))
+		v.add_child(Ui.button("Try again", func(): get_tree().reload_current_scene()))
+	v.add_child(Ui.button("Armory", func(): UpgradePanel.open(root, func(): pass)))
+	v.add_child(Ui.button("To the map", _to_map, 28))
 
 func _unhandled_input(ev: InputEvent) -> void:
 	if ev.is_action_pressed("ui_cancel"): _pause()
@@ -239,7 +239,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if root: _pause()
 
-# --- Bild ------------------------------------------------------------------
+# --- Rendering ------------------------------------------------------------------
 
 func _process(dt: float) -> void:
 	if SaveGame.tilt and not autoplay:
@@ -277,11 +277,11 @@ func _consume() -> void:
 			"rune": fx.emit(at + Vector3.UP, 12, Color("ffd36a"), 3.2, 0.12, 0.6)
 			"chest_open":
 				fx.emit(at + Vector3.UP * 0.4, 46, Ui.GOLD, 5.0, 0.16, 0.9)
-				_say(e[3] + "!")
+				_say(Ui.t(e[3]) + "!")
 			"chest_crash": fx.emit(at, 30, Color("9a6a3a"), 4.5, 0.2, 0.7); _shake = 0.35
 			"boss":
 				boss_box.visible = true
-				_say(e[3], 2.4)
+				_say(Ui.t(e[3]), 2.4)
 			"boss_hit": fx.emit(at + Vector3.UP * randf_range(0.6, 2.2), 1, Color("ffe6a0"), 2.0, 0.12, 0.25)
 			"blast":
 				_shake = 0.45
@@ -302,10 +302,10 @@ func _blob(n: int, x: float, z: float, s: float) -> int:
 func _draw_world(a: float, dt: float) -> void:
 	var s := sim
 	var scroll := BattleSim.SCROLL if s.state == BattleSim.State.RUN else 0.0
-	var off := (a - 1.0) * BattleSim.DT * scroll     ## Versatz zwischen zwei Takten
+	var off := (a - 1.0) * BattleSim.DT * scroll     ## offset between two ticks
 	stage.scroll_to(s.travelled + off)
 	var nb := 0
-	# Trupp
+	# Squad
 	var px := lerpf(s.psx, s.sx, a)
 	_lean = lerpf(_lean, clampf((s.sx - s.psx) * 3.0, -0.6, 0.6), minf(1.0, dt * 10.0))
 	var n := s.slot_x.size()
@@ -324,7 +324,7 @@ func _draw_world(a: float, dt: float) -> void:
 		var x := px + member_x[k]
 		h.add(x, 0.0, member_z[k], anim, float(k * 5 % 13), 0.0, 1.0 if won else -1.0)
 		nb = _blob(nb, x, member_z[k], 0.95)
-	# Rekruten am Feuer
+	# Recruits at the campfire
 	for r in s.recruits:
 		var z: float = r.z + off
 		var h := heroes[r.cls]
@@ -336,7 +336,7 @@ func _draw_world(a: float, dt: float) -> void:
 		camps[r.id].position = Vector3(r.x, 0, z)
 	_prune(camps, s.recruits)
 	for h in heroes: h.finish()
-	# Gegner
+	# Enemies
 	for f in foes: f.begin()
 	var w0: Vector2i = foes[0].anims.walk
 	var w1: Vector2i = foes[1].anims.walk
@@ -368,7 +368,7 @@ func _draw_world(a: float, dt: float) -> void:
 		nb = _blob(nb, bx, bz, 3.6)
 		boss_bar.value = clampf(b.hp / b.max, 0.0, 1.0)
 	boss_view.finish()
-	# Truhen, Mauern, Warnflächen
+	# Chests, walls, warning areas
 	for c in s.chests:
 		if not chest_nodes.has(c.id): chest_nodes[c.id] = _make_chest()
 		var node: Node3D = chest_nodes[c.id]
@@ -392,23 +392,23 @@ func _draw_world(a: float, dt: float) -> void:
 	if nb > 0: blobs.multimesh.buffer = _blob_buf
 	blobs.multimesh.visible_instance_count = nb
 	fx.advance(dt, scroll)
-	# Kamera folgt leicht und zittert bei Treffern
+	# Camera follows slightly and shakes on hits
 	_shake = maxf(0.0, _shake - dt * 1.2)
 	var back := clampf(s.radius * 0.35, 0.0, 1.2)
 	cam.position = Vector3(px * 0.35 + randf_range(-1, 1) * _shake * 0.4, 10.2 + back, 10.6 + back) + Vector3.UP * randf_range(-1, 1) * _shake * 0.3
 	cam.rotation = Vector3(deg_to_rad(-35.0), 0, -_lean * 0.03)
-	# Anzeigen
+	# HUD
 	bar.value = s.progress()
 	boss_box.visible = not s.boss.is_empty()
 	lbl_coin.text = str(int(s.coins))
 	for c in 3:
 		lbl_count[c].visible = s.count[c] > 0
-		lbl_count[c].text = "%s %d" % [Ui.CLS_NAME[c], s.count[c]]
+		lbl_count[c].text = "%s %d" % [Ui.t(Ui.CLS_NAME[c]), s.count[c]]
 	_msg_t -= dt
 	lbl_msg.modulate.a = clampf(_msg_t * 3.0, 0.0, 1.0)
-	if lbl_fps.visible: lbl_fps.text = "%d FPS  %d Gegner" % [Engine.get_frames_per_second(), s.en]
+	if lbl_fps.visible: lbl_fps.text = "%d FPS  %d enemies" % [Engine.get_frames_per_second(), s.en]
 
-## Entfernt Nodes, deren Eintrag in der Logik verschwunden ist.
+## Removes nodes whose entry has disappeared from the simulation.
 func _prune(nodes: Dictionary, alive: Array) -> void:
 	if nodes.size() == alive.size(): return
 	for k in nodes.keys():
@@ -442,7 +442,7 @@ func _draw_coins(off: float) -> void:
 	for i in n:
 		var c: Dictionary = sim.pickups[i]
 		var o := i * 12
-		# Münze steht aufrecht und dreht sich
+		# Coin stands upright and spins
 		var ca := cos(t + i) * 2.0
 		var sa := sin(t + i) * 2.0
 		_coin_buf[o] = ca; _coin_buf[o + 1] = sa; _coin_buf[o + 2] = 0.0; _coin_buf[o + 3] = c.x
@@ -481,7 +481,7 @@ func _make_chest() -> Node3D:
 	var n := Node3D.new()
 	add_child(n)
 	_part(n, "d_chest_gold", Vector3.ZERO, 1.25)
-	# Fünf Runensiegel im Bogen über der Truhe
+	# Five rune seals in an arc above the chest
 	for k in 5:
 		var m := MeshInstance3D.new()
 		var pr := PrismMesh.new(); pr.size = Vector3(0.34, 0.42, 0.12)

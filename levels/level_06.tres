@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_hp1t2")
-title = "Turm der Raben"
+title = "Raven Tower"
 theme = 1
 level_seed = 185
 slots = 18
@@ -18,6 +18,6 @@ chests = 3
 dividers = 1
 narrows = 2
 boss_kind = 1
-boss_name = "Rabenmeister Quill"
+boss_name = "Raven Master Quill"
 boss_hp = 4500.0
 reward = 130

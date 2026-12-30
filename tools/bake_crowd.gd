@@ -1,7 +1,7 @@
 extends SceneTree
-## Backt KayKit-Figuren (Mesh + Animation) in Positions-/Normalen-Texturen und
-## KayKit-Requisiten in schlichte Meshes.
-## Aufruf: godot --headless --path . -s tools/bake_crowd.gd -- <ordner-mit-kaykit-packs>
+## Bakes KayKit figures (mesh + animation) into position/normal textures and
+## KayKit props into plain meshes.
+## Usage: godot --headless --path . -s tools/bake_crowd.gd -- <folder-with-kaykit-packs>
 
 const FPS := 15.0
 const OUT := "res://assets/baked/"
@@ -56,14 +56,14 @@ func _find(prefix: String, sub: String) -> String:
 		if d.begins_with(prefix):
 			var a := packs.path_join(d).path_join("addons")
 			return a.path_join(DirAccess.get_directories_at(a)[0]).path_join(sub)
-	push_error("Pack fehlt: " + prefix)
+	push_error("Missing pack: " + prefix)
 	return ""
 
 func _load(path: String) -> Node:
 	var doc := GLTFDocument.new()
 	var st := GLTFState.new()
 	if doc.append_from_file(path, st) != OK:
-		push_error("Kann nicht laden: " + path)
+		push_error("Cannot load: " + path)
 		return null
 	return doc.generate_scene(st)
 
@@ -115,7 +115,7 @@ func _bake(id: String, path: String, keep: Array, target: int, anims: Dictionary
 	_meshes(s, list)
 	var V := PackedVector3Array(); var N := PackedVector3Array(); var UV := PackedVector2Array(); var C := PackedColorArray()
 	var B := PackedInt32Array(); var WT := PackedFloat32Array(); var IDX := PackedInt32Array()
-	var binds := []  # [Skin oder null, Bone, Transform]
+	var binds := []  # [skin or null, bone, transform]
 	var src := PackedInt32Array()
 	for m: MeshInstance3D in list:
 		var attached := m.skin == null
@@ -141,7 +141,7 @@ func _bake(id: String, path: String, keep: Array, target: int, anims: Dictionary
 					B.append(bs[v * per + k] if bs != null and not attached else 0)
 					WT.append(ws[v * per + k] if ws != null and not attached else 0.0)
 			for ix in a[Mesh.ARRAY_INDEX]: IDX.append(ix + off)
-	# Vereinfachen
+	# Simplify
 	var arr := []; arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = V; arr[Mesh.ARRAY_NORMAL] = N; arr[Mesh.ARRAY_TEX_UV] = UV; arr[Mesh.ARRAY_INDEX] = IDX
 	var full := IDX.size() / 3
@@ -152,7 +152,7 @@ func _bake(id: String, path: String, keep: Array, target: int, anims: Dictionary
 		for l in im.get_surface_lod_count(0):
 			IDX = im.get_surface_lod_indices(0, l)
 			if IDX.size() / 3 <= target: break
-	# Nur benutzte Punkte behalten
+	# Keep only vertices in use
 	var remap := {}; var used := PackedInt32Array(); var I2 := PackedInt32Array()
 	for ix in IDX:
 		if not remap.has(ix):
@@ -232,6 +232,6 @@ func _bake(id: String, path: String, keep: Array, target: int, anims: Dictionary
 	mesh.set_meta("nrm", ImageTexture.create_from_image(inn))
 	mesh.set_meta("anims", meta)
 	ResourceSaver.save(mesh, OUT + id + ".res", ResourceSaver.FLAG_COMPRESS)
-	print(id, " Dreiecke ", full, " -> ", I2.size() / 3, ", Punkte ", nv, ", Bilder ", h, ", ", aabb.size.snappedf(0.01), " ", meta)
+	print(id, " triangles ", full, " -> ", I2.size() / 3, ", vertices ", nv, ", frames ", h, ", ", aabb.size.snappedf(0.01), " ", meta)
 	s.free()
 	await process_frame

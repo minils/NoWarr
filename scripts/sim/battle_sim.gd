@@ -1,7 +1,7 @@
 class_name BattleSim
 extends RefCounted
-## Komplette Spiellogik eines Kampfes, ohne Grafik. Fester Takt von 30 Hz.
-## Koordinaten: x quer, z läuft auf den Trupp zu (Trupp bei z = 0, Gegner bei z < 0).
+## Complete game logic of a battle, without graphics. Fixed 30 Hz tick.
+## Coordinates: x across, z runs towards the squad (squad at z = 0, enemies at z < 0).
 
 const DT := 1.0 / 30.0
 const HALF := 4.6
@@ -15,15 +15,15 @@ const SPACING := 0.37
 enum Cls { ARCHER, KNIGHT, MAGE }
 enum State { RUN, BOSS, WON, LOST }
 
-const RATE := [2.6, 1.1, 0.9]      ## Schüsse pro Sekunde
+const RATE := [2.6, 1.1, 0.9]      ## shots per second
 const DAMAGE := [1.0, 1.6, 1.8]
-const GUARD := 3                   ## Treffer, die ein Ritter aushält
+const GUARD := 3                   ## hits a knight can take
 const SPEED := [28.0, 20.0, 18.0]
 const E_HP := [1.0, 7.0, 0.8]
 const E_SPEED := [1.3, 0.9, 4.2]
 const E_HIT := [1, 3, 1]
 const E_RADIUS := [0.42, 0.62, 0.42]
-const WEAPONS := ["Bolzen", "Schnellfeuer", "Durchschlag", "Runenbolzen", "Meisterrunen"]
+const WEAPONS := ["Bolts", "Rapid fire", "Piercing", "Rune bolts", "Master runes"]
 
 var level: LevelData
 var rng := RandomNumberGenerator.new()
@@ -32,9 +32,9 @@ var time := 0.0
 var travelled := 0.0
 var length := 0.0
 var end_time := 0.0
-var events: Array = []             ## [Name, x, z, Zusatz] für Ton und Effekte
+var events: Array = []             ## [name, x, z, extra] for sound and effects
 
-# Trupp
+# Squad
 var count := [1, 0, 0]
 var guard := GUARD
 var sx := 0.0
@@ -53,14 +53,14 @@ var coins := 0.0
 var kills := 0
 var peak := 1
 
-# Gegner (parallele Arrays, Löschen durch Tausch mit dem letzten)
+# Enemies (parallel arrays, removed by swapping with the last one)
 var en := 0
 var ex := PackedFloat32Array(); var ez := PackedFloat32Array()
 var epx := PackedFloat32Array(); var epz := PackedFloat32Array()
 var ehp := PackedFloat32Array(); var eoff := PackedFloat32Array()
 var ety := PackedInt32Array(); var eflash := PackedFloat32Array()
 
-# Geschosse
+# Projectiles
 var bn := 0
 var bx := PackedFloat32Array(); var bz := PackedFloat32Array(); var bpz := PackedFloat32Array()
 var bdmg := PackedFloat32Array(); var bkind := PackedInt32Array(); var bpierce := PackedInt32Array()
@@ -100,7 +100,7 @@ func _init(lv: LevelData, up: Dictionary = {}) -> void:
 func total() -> int:
 	return count[0] + count[1] + count[2]
 
-## Theoretischer Schaden pro Sekunde, für Anzeige und Balance
+## Theoretical damage per second, for display and balancing
 func dps() -> float:
 	var d := 0.0
 	for c in 3: d += count[c] * RATE[c] * DAMAGE[c]
@@ -127,7 +127,7 @@ func step() -> void:
 	_hazards()
 	if state == State.RUN and travelled >= length: _enter_boss()
 
-# --- Strecke ---------------------------------------------------------------
+# --- Track ---------------------------------------------------------------
 
 func _spawn() -> void:
 	while _next < _queue.size() and _queue[_next].d - travelled < VIEW:
@@ -141,7 +141,7 @@ func _spawn() -> void:
 			"wall": walls.append({"id": uid(), "x0": q.x0, "x1": q.x1, "z": z, "len": q.len})
 			"coin": pickups.append({"x": q.x, "z": z})
 
-## Feste Nummer, unter der die Darstellung ein Objekt wiederfindet
+## Stable number by which the view finds an object again
 func uid() -> int:
 	_uid += 1
 	return _uid
@@ -190,7 +190,7 @@ func _move_things(dz: float) -> void:
 			pickups.remove_at(i)
 		elif c.z > 9.0: pickups.remove_at(i)
 
-# --- Trupp -----------------------------------------------------------------
+# --- Squad -----------------------------------------------------------------
 
 func gain(cls: int, n: int) -> void:
 	if cls == Cls.KNIGHT and count[1] == 0: guard = GUARD
@@ -267,7 +267,7 @@ func _fire() -> void:
 			bn += 1
 		events.append(["shot", sx, 0.0, c])
 
-# --- Gegner ----------------------------------------------------------------
+# --- Enemies ----------------------------------------------------------------
 
 func _move_enemies(scroll: float) -> void:
 	var reach := radius + 0.3
@@ -348,7 +348,7 @@ func _move_bullets() -> void:
 			_hit_boss(bdmg[i], x)
 			dead = true
 		if not dead:
-			# Jede überstrichene Rasterzeile prüfen
+			# Check every grid row passed in this tick
 			var r := int(-z)
 			var r1 := int(-nz)
 			while r <= r1:
@@ -371,7 +371,7 @@ func _move_bullets() -> void:
 			continue
 		bz[i] = nz
 		i += 1
-	# Gefallene Gegner erst jetzt entfernen, damit das Raster gültig bleibt
+	# Remove fallen enemies only now so that the grid stays valid
 	i = 0
 	while i < en:
 		if ehp[i] <= 0.0:
@@ -434,7 +434,7 @@ func _boss() -> void:
 	if boss.z < -19.0:
 		boss.z += 9.0 * DT
 		return
-	boss.z += 0.32 * DT          # rückt langsam vor: Zeitdruck
+	boss.z += 0.32 * DT          # advances slowly: time pressure
 	if boss.z > -radius - 1.5:
 		hurt(9999)
 		return
@@ -448,7 +448,7 @@ func _boss() -> void:
 	var rage: float = 1.0 - boss.hp / boss.max
 	boss.wait = 3.4 - 1.2 * rage
 	if level.boss_kind == 0:
-		# Ritter: Erdspalten quer über die Bahn, ab der Hälfte doppelt
+		# Knight: fissures along the track, doubled below half health
 		_set_boss_anim("slam")
 		hazards.append({"id": uid(), "kind": 1, "x": sx, "z": 0.0, "r": 1.25, "t": 1.35, "max": 1.35})
 		if rage > 0.5: hazards.append({"id": uid(), "kind": 1, "x": clampf(sx + (3.4 if sx < 0 else -3.4), -4, 4), "z": 0.0, "r": 1.0, "t": 1.8, "max": 1.8})
@@ -457,7 +457,7 @@ func _boss() -> void:
 		_set_boss_anim("cast")
 		_summon(8 + int(8 * rage))
 	else:
-		# Nekromant: Bannkreise, die dem Trupp nacheinander folgen
+		# Necromancer: hex circles that strike one after another
 		_set_boss_anim("cast")
 		for k in 2 + (1 if rage > 0.5 else 0):
 			var x := sx if k == 0 else rng.randf_range(-3.6, 3.6)
@@ -477,6 +477,6 @@ func _hazards() -> void:
 		events.append(["blast", h.x, h.z, h.kind])
 		var gap: float = absf(h.x - sx) - h.r
 		if gap < radius * 0.7:
-			# Je weiter der Trupp in der Fläche steht, desto mehr fallen
+			# The deeper the squad stands inside the area, the more fall
 			var share := clampf((radius * 0.7 - gap) / (radius * 1.4), 0.1, 1.0)
 			hurt(maxi(2, ceili(total() * 0.45 * share)))

@@ -1,5 +1,5 @@
 class_name SettingsPanel
-## Fenster für Ton und Steuerung. Erreichbar von der Karte und aus der Pause.
+## Window for sound, controls and language. Reachable from the map and from the pause menu.
 
 static func open(parent: Control, closed: Callable) -> void:
 	var m := Ui.modal(parent, 620.0)
@@ -11,28 +11,32 @@ static func _fill(shade: Control, v: VBoxContainer, closed: Callable) -> void:
 	var again := func():
 		SaveGame.save_game()
 		_fill(shade, v, closed)
-	v.add_child(Ui.label("Einstellungen", 52, Ui.GOLD, true))
-	_row(v, "Ton", "an" if SaveGame.sound else "aus", func():
+	v.add_child(Ui.label("Settings", 52, Ui.GOLD, true))
+	_row(v, Ui.t("Language"), SaveGame.LANGUAGES[SaveGame.lang], func():
+		var all := SaveGame.LANGUAGES.keys()
+		SaveGame.set_language(all[(all.find(SaveGame.lang) + 1) % all.size()])
+		again.call())
+	_row(v, Ui.t("Sound"), Ui.t("on") if SaveGame.sound else Ui.t("off"), func():
 		SaveGame.sound = not SaveGame.sound
 		Audio.apply()
 		again.call())
-	_row(v, "Steuerung", "Kippen" if SaveGame.tilt else "Wischen", func():
+	_row(v, Ui.t("Controls"), Ui.t("Tilt") if SaveGame.tilt else Ui.t("Swipe"), func():
 		SaveGame.tilt = not SaveGame.tilt
 		again.call())
 	if SaveGame.tilt:
-		_row(v, "Empfindlichkeit", "%d von 5" % SaveGame.tilt_sens, func():
+		_row(v, Ui.t("Sensitivity"), Ui.t("%d of 5") % SaveGame.tilt_sens, func():
 			SaveGame.tilt_sens = SaveGame.tilt_sens % 5 + 1
 			again.call())
 		var ok := Tilt.read_sensor().length() > 1.0
-		v.add_child(Ui.label("Kippe das Handy nach links oder rechts.\nDie Haltung beim Start gilt als Mitte." if ok
-			else "Kein Bewegungssensor gefunden.\nWischen funktioniert weiterhin.", 24, Ui.DIM, true))
-	v.add_child(Ui.button("Fertig", func():
+		v.add_child(Ui.label(Ui.t("Tilt the phone left or right.\nYour pose at the start is the center.") if ok
+			else Ui.t("No motion sensor found.\nSwiping still works."), 24, Ui.DIM, true))
+	v.add_child(Ui.button("Done", func():
 		shade.queue_free()
 		closed.call()))
 
-static func _row(v: VBoxContainer, name: String, value: String, action: Callable) -> void:
+static func _row(v: VBoxContainer, title: String, value: String, action: Callable) -> void:
 	var h := HBoxContainer.new()
-	var l := Ui.label(name, 34)
+	var l := Ui.label(title, 34)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(l)
 	var b := Ui.button(value, action, 30)

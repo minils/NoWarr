@@ -1,0 +1,212 @@
+msgid ""
+msgstr ""
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Starting warriors"
+msgstr "Startkrieger"
+
+msgid "+1 archer at the start"
+msgstr "+1 Schützin zu Beginn"
+
+msgid "Damage"
+msgstr "Schaden"
+
+msgid "+10% damage"
+msgstr "+10 % Schaden"
+
+msgid "Fire rate"
+msgstr "Feuerrate"
+
+msgid "+6% speed"
+msgstr "+6 % Tempo"
+
+msgid "Coin bonus"
+msgstr "Münzbonus"
+
+msgid "+15% coins"
+msgstr "+15 % Münzen"
+
+msgid "Armory"
+msgstr "Rüstkammer"
+
+msgid "Settings"
+msgstr "Einstellungen"
+
+msgid "%d coins"
+msgstr "%d Münzen"
+
+msgid "Level %d"
+msgstr "Level %d"
+
+msgid "Waiting at the end:\n%s"
+msgstr "Am Ende wartet:\n%s"
+
+msgid "Reward: %d coins"
+msgstr "Belohnung: %d Münzen"
+
+msgid "Set out"
+msgstr "Aufbrechen"
+
+msgid "Back"
+msgstr "Zurück"
+
+msgid "Archers"
+msgstr "Schützin"
+
+msgid "Knights"
+msgstr "Ritter"
+
+msgid "Mages"
+msgstr "Magier"
+
+msgid "max"
+msgstr "voll"
+
+msgid "Done"
+msgstr "Fertig"
+
+msgid "Pause"
+msgstr "Pause"
+
+msgid "Continue"
+msgstr "Weiter"
+
+msgid "To the map"
+msgstr "Zur Karte"
+
+msgid "Tilt the phone\nto steer your squad"
+msgstr "Kippe das Handy, um\nden Trupp zu lenken"
+
+msgid "Swipe to steer\nyour squad"
+msgstr "Wische, um den\nTrupp zu lenken"
+
+msgid "Victory!"
+msgstr "Sieg!"
+
+msgid "Fallen"
+msgstr "Gefallen"
+
+msgid "%s is defeated."
+msgstr "%s ist besiegt."
+
+msgid "%d%% of the way completed"
+msgstr "%d %% der Strecke geschafft"
+
+msgid "+%d coins\n%d skeletons smashed\nLargest squad: %d"
+msgstr "+%d Münzen\n%d Skelette zerschlagen\nGrößter Trupp: %d"
+
+msgid "Next level"
+msgstr "Nächstes Level"
+
+msgid "Try again"
+msgstr "Noch einmal"
+
+msgid "Bolts"
+msgstr "Bolzen"
+
+msgid "Rapid fire"
+msgstr "Schnellfeuer"
+
+msgid "Piercing"
+msgstr "Durchschlag"
+
+msgid "Rune bolts"
+msgstr "Runenbolzen"
+
+msgid "Master runes"
+msgstr "Meisterrunen"
+
+msgid "Sound"
+msgstr "Ton"
+
+msgid "on"
+msgstr "an"
+
+msgid "off"
+msgstr "aus"
+
+msgid "Controls"
+msgstr "Steuerung"
+
+msgid "Tilt"
+msgstr "Kippen"
+
+msgid "Swipe"
+msgstr "Wischen"
+
+msgid "Sensitivity"
+msgstr "Empfindlichkeit"
+
+msgid "%d of 5"
+msgstr "%d von 5"
+
+msgid "Language"
+msgstr "Sprache"
+
+msgid "Tilt the phone left or right.\nYour pose at the start is the center."
+msgstr "Kippe das Handy nach links oder rechts.\nDie Haltung beim Start gilt als Mitte."
+
+msgid "No motion sensor found.\nSwiping still works."
+msgstr "Kein Bewegungssensor gefunden.\nWischen funktioniert weiterhin."
+
+msgid "The Nameless King"
+msgstr "Der Namenlose König"
+
+msgid "Raven Master Quill"
+msgstr "Rabenmeister Quill"
+
+msgid "Wick Priest Yarn"
+msgstr "Dochtpriester Yarn"
+
+msgid "Bone Lord Brakk"
+msgstr "Knochenfürst Brakk"
+
+msgid "Hall of Bones"
+msgstr "Halle der Knochen"
+
+msgid "Necromancer Velka"
+msgstr "Nekromantin Velka"
+
+msgid "Deepcaller Ysh"
+msgstr "Tiefenruferin Ysh"
+
+msgid "Crumbled Wall"
+msgstr "Zerfallene Mauer"
+
+msgid "Sunken Crypt"
+msgstr "Versunkene Gruft"
+
+msgid "Throne of Silence"
+msgstr "Thron der Stille"
+
+msgid "Grave Knight Osric"
+msgstr "Grabritter Osric"
+
+msgid "Standard-Bearer Ulf"
+msgstr "Bannerträger Ulf"
+
+msgid "Gatekeeper Morn"
+msgstr "Torwächter Morn"
+
+msgid "Reeve Harrow"
+msgstr "Burgvogt Harrow"
+
+msgid "Court of Banners"
+msgstr "Hof der Banner"
+
+msgid "Raven Tower"
+msgstr "Turm der Raben"
+
+msgid "Silent Graves"
+msgstr "Stille Gräber"
+
+msgid "Graveyard Gate"
+msgstr "Friedhofstor"
+
+msgid "Candle Passage"
+msgstr "Kerzengang"
+
+msgid "Misty Path"
+msgstr "Nebelpfad"
