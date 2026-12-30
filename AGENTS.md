@@ -5,7 +5,7 @@ This file is the single source of instructions; `CLAUDE.md` just includes it.
 
 ## State (version 0.8.0)
 Playable from start to end: map with 10 levels, 5 places, stars, upgrades, sound, swipe and tilt controls, English and German. All checks pass.
-0.8.0 has not been run on a phone by the agent. An early 0.1.x build ran at 90 to 104 FPS on the owner's phone; since then the crowds have grown to 200 to 450 enemies on screen (at most 700). Watch the FPS counter (bottom left, debug builds).
+0.8.0 has not been run on a phone by the agent. An early 0.1.x build ran at 90 to 104 FPS on the owner's phone; since then the crowds have grown to 90 to 200 enemies on average, with peaks of 230 to 700 (`MAX_ENEMIES`, reached in level 2). Watch the FPS counter (bottom left, debug builds).
 
 ## Start here: the stream waits for the owner's verdict
 History of the verdicts:
@@ -14,7 +14,7 @@ History of the verdicts:
 
 Answer in 0.8.0, in all ten levels:
 - **Pace:** the squad runs 7 m/s (was 4.6), enemies, shots and fire rate are faster as well.
-- **Stream** (`LevelBuilder.stream`): enemies come without a pause, wander from lane to lane, 4000 to 7000 per level (was 400 to 1600).
+- **Stream** (`LevelBuilder.stream`): enemies come without a pause, wander from lane to lane, 4400 to 7500 kills per level (was 400 to 1600).
 - **Prison wagons** (`convoy`): flee in front of the squad, and every few seconds of fire burst another cell and free warriors at once. `forge` is the same with weapons in it.
 - **Weapons** (`BattleSim.ARMS`): nine steps with their own colour and size of shots, usually 5 to 10 finds per level. The stream gets tougher along the same curve, `LevelData.might()`.
 - **Force carries on:** a shot stronger than its victim hits the next one, so that power is always visible.
