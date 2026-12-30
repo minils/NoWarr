@@ -10,6 +10,11 @@ const DIM := Color("8c84a8")
 const CLS_COL := [Color("8fd16a"), Color("f2b84b"), Color("7fd8ff")]
 const CLS_NAME := ["Archers", "Knights", "Mages"]
 
+## Low graphics render the 3D world at 70 % resolution; the UI stays sharp.
+static func apply_quality(vp: Viewport) -> void:
+	vp.scaling_3d_scale = 1.0 if SaveGame.fancy else 0.7
+	vp.msaa_3d = Viewport.MSAA_2X if SaveGame.fancy else Viewport.MSAA_DISABLED
+
 ## Translates a text. The English original is the key, other languages live in locale/*.po.
 static func t(text: String) -> String:
 	return TranslationServer.translate(text)

@@ -20,6 +20,7 @@ func _init(id: String, tex: String, cap: int, scl: float, params := {}) -> void:
 	mat.set_shader_parameter("pos_tex", mesh.get_meta("pos"))
 	mat.set_shader_parameter("nrm_tex", mesh.get_meta("nrm"))
 	mat.set_shader_parameter("albedo", load("res://assets/tex/%s.png" % tex))
+	mat.set_shader_parameter("stone_tex", load("res://assets/tex/detail_stone.png"))
 	for k in params: mat.set_shader_parameter(k, params[k])
 	material_override = mat
 	var mm := MultiMesh.new()

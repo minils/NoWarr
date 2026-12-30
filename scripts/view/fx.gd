@@ -12,20 +12,26 @@ var _grav := PackedFloat32Array()
 var _n := 0
 var _buf := PackedFloat32Array()
 
-func _init(add_blend := false) -> void:
+func _init(glow := false) -> void:
 	for a in [_p, _v, _c, _life, _size, _grav]: a.resize(CAP)
 	_buf.resize(CAP * 16)
-	var box := BoxMesh.new()
-	box.size = Vector3.ONE
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.vertex_color_use_as_albedo = true
-	if add_blend:
-		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	var mesh: Mesh
+	var m: Material
+	if glow:
+		mesh = QuadMesh.new()
+		mesh.size = Vector2(3.4, 3.4)
+		m = ShaderMaterial.new()
+		m.shader = preload("res://shaders/glow.gdshader")
+	else:
+		mesh = BoxMesh.new()
+		mesh.size = Vector3.ONE
+		m = StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.vertex_color_use_as_albedo = true
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_colors = true
-	multimesh.mesh = box
+	multimesh.mesh = mesh
 	multimesh.instance_count = CAP
 	multimesh.visible_instance_count = 0
 	material_override = m

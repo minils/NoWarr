@@ -61,22 +61,6 @@ def stone():
     save("stone", h, 0.5 + (big - 0.5) * 0.34 + (fine - 0.5) * 0.3 + (facet - 0.5) * 0.1 - crack * 0.32 - pits * 0.14, 9)
 
 
-def earth():
-    big, fine = noise(2, 16, 1.2), noise(40, 400, 0.6)
-    h = big * 0.5 + fine * 0.22
-    v = 0.42 + (big - 0.5) * 0.36 + (fine - 0.5) * 0.26
-    for count, size, keep in ((900, 15, 0.5), (240, 30, 0.42)):     # small gravel, then larger cobbles
-        d, edge, idx = cells(count, 10)
-        r = rng.random(count); on = r[idx] < keep
-        dome = np.sqrt(np.clip(1 - (d / (size * (0.65 + r[idx]))) ** 2, 0, 1)) * smooth(0, 5, edge) * on
-        shade = 0.46 + rng.random(count)[idx] * 0.3
-        body = smooth(0.0, 0.25, dome)
-        h = h * (1 - body) + (0.55 + dome * 0.7 + fine * 0.1) * body
-        v = v * (1 - body) + (shade * (0.72 + dome * 0.4) + (fine - 0.5) * 0.12) * body
-        v -= smooth(0.0, 0.02, dome) * (1 - body) * 0.12
-    save("earth", h, v, 6)
-
-
 def leaf():
     """Overlapping blades and leaves, for grass and tree crowns"""
     h = noise(3, 20) * 0.2; v = 0.24 + noise(2, 12) * 0.12
@@ -102,4 +86,4 @@ def cloud():
 
 
 if __name__ == "__main__":
-    stone(); earth(); leaf(); cloud()
+    stone(); leaf(); cloud()

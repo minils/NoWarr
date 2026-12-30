@@ -9,8 +9,10 @@ var cam := Camera3D.new()
 var heroes: Array[CrowdRenderer] = []
 var foes: Array[CrowdRenderer] = []
 var boss_view: CrowdRenderer
-var fx: Fx
+var fx: Fx                  ## solid bits: bones, wood
+var sparks: Fx              ## glowing bits: magic, gold, fire
 var bolts: MultiMeshInstance3D
+var orbs: MultiMeshInstance3D
 var coins: MultiMeshInstance3D
 var blobs: MultiMeshInstance3D
 var dying: Array = []
@@ -38,8 +40,9 @@ var boss_bar: ProgressBar
 var _msg_t := 0.0
 var _blob_buf := PackedFloat32Array()
 var _bolt_buf := PackedFloat32Array()
+var _orb_buf := PackedFloat32Array()
 var _coin_buf := PackedFloat32Array()
-var _dungeon: StandardMaterial3D
+var _dungeon: ShaderMaterial
 
 const BLOBS := 800
 const COINS := 80
@@ -51,7 +54,8 @@ func _ready() -> void:
 	stage = Stage.new()
 	add_child(stage)
 	stage.setup(level.theme, level.level_seed)
-	_dungeon = Stage.atlas("dungeon")
+	_dungeon = Stage.atlas("dungeon", Color.WHITE, {"glow": 0.12})
+	Ui.apply_quality(get_viewport())
 	cam.keep_aspect = Camera3D.KEEP_WIDTH
 	cam.fov = 40
 	cam.far = 120
@@ -69,6 +73,9 @@ func _ready() -> void:
 	boss_view = CrowdRenderer.new("boss_mage" if level.boss_kind == 1 else "boss_knight", "skeleton", 1, 1.75, cold)
 	add_child(boss_view)
 	fx = Fx.new(); add_child(fx)
+	sparks = Fx.new(true); add_child(sparks)
+	if SaveGame.fancy:
+		for h in heroes + [boss_view]: h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_make_batches()
 	_make_hud()
 	_draw_world(1.0, 0.0)
@@ -88,13 +95,13 @@ func _batch(mesh: Mesh, mat: Material, cap: int, colors: bool) -> MultiMeshInsta
 	return m
 
 func _make_batches() -> void:
-	var bm := StandardMaterial3D.new()
-	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bm.vertex_color_use_as_albedo = true
-	var box := BoxMesh.new(); box.size = Vector3.ONE
-	bolts = _batch(box, bm, 512, true)
+	var flat := PlaneMesh.new(); flat.size = Vector2.ONE
+	var glow := preload("res://shaders/glow.gdshader")
+	bolts = _batch(flat, Stage.material(glow, {"streak": true}), 512, true)
+	orbs = _batch(flat, Stage.material(glow, {}), 512, true)
 	_bolt_buf.resize(512 * 16)
-	coins = _batch(Stage.prop("d_coin"), _dungeon, COINS, false)
+	_orb_buf.resize(512 * 16)
+	coins = _batch(Stage.prop("d_coin"), Stage.atlas("dungeon", Color("ffe9b0"), {"glow": 0.45, "detail": 0.4}), COINS, false)
 	_coin_buf.resize(COINS * 12)
 	var g := Gradient.new()
 	g.colors = [Color(0, 0, 0, 0.5), Color(0, 0, 0, 0.38), Color(0, 0, 0, 0)]
@@ -271,24 +278,24 @@ func _consume() -> void:
 				fx.emit(at, mini(20, 5 * e[3]), Color("ff7a5a"), 3.5, 0.13, 0.5)
 				_shake = maxf(_shake, minf(0.35, 0.06 * e[3]))
 			"recruit":
-				fx.emit(at, 14, Ui.CLS_COL[e[3].cls], 3.6, 0.13, 0.7, 5.0)
-			"coin": fx.emit(at, 4, Ui.GOLD, 2.4, 0.09, 0.4)
-			"burst": fx.emit(at, 9, Color("6fe0ff"), 3.4, 0.13, 0.35, 2.0)
-			"rune": fx.emit(at + Vector3.UP, 12, Color("ffd36a"), 3.2, 0.12, 0.6)
+				sparks.emit(at, 14, Ui.CLS_COL[e[3].cls], 3.6, 0.13, 0.7, 5.0)
+			"coin": sparks.emit(at, 4, Ui.GOLD, 2.4, 0.09, 0.4)
+			"burst": sparks.emit(at, 9, Color("6fe0ff"), 3.4, 0.13, 0.35, 2.0)
+			"rune": sparks.emit(at + Vector3.UP, 12, Color("ffd36a"), 3.2, 0.12, 0.6)
 			"chest_open":
-				fx.emit(at + Vector3.UP * 0.4, 46, Ui.GOLD, 5.0, 0.16, 0.9)
+				sparks.emit(at + Vector3.UP * 0.4, 46, Ui.GOLD, 5.0, 0.16, 0.9)
 				_say(Ui.t(e[3]) + "!")
 			"chest_crash": fx.emit(at, 30, Color("9a6a3a"), 4.5, 0.2, 0.7); _shake = 0.35
 			"boss":
 				boss_box.visible = true
 				_say(Ui.t(e[3]), 2.4)
-			"boss_hit": fx.emit(at + Vector3.UP * randf_range(0.6, 2.2), 1, Color("ffe6a0"), 2.0, 0.12, 0.25)
+			"boss_hit": sparks.emit(at + Vector3.UP * randf_range(0.6, 2.2), 1, Color("ffe6a0"), 2.0, 0.12, 0.25)
 			"blast":
 				_shake = 0.45
-				if e[3] == 0: fx.emit(at, 50, Ui.VIOLET, 5.5, 0.18, 0.7)
+				if e[3] == 0: sparks.emit(at, 50, Ui.VIOLET, 5.5, 0.18, 0.7)
 				else:
-					for k in 9: fx.emit(Vector3(e[1], 0.2, -k * 1.8 + 1.0), 6, Color("c79aff"), 4.0, 0.2, 0.6)
-			"boss_dead": fx.emit(at + Vector3.UP * 2.0, 120, Color("e6d4ff"), 7.0, 0.24, 1.3); _shake = 0.6
+					for k in 9: sparks.emit(Vector3(e[1], 0.2, -k * 1.8 + 1.0), 6, Color("c79aff"), 4.0, 0.2, 0.6)
+			"boss_dead": sparks.emit(at + Vector3.UP * 2.0, 120, Color("e6d4ff"), 7.0, 0.24, 1.3); _shake = 0.6
 	sim.events.clear()
 
 func _blob(n: int, x: float, z: float, s: float) -> int:
@@ -392,11 +399,12 @@ func _draw_world(a: float, dt: float) -> void:
 	if nb > 0: blobs.multimesh.buffer = _blob_buf
 	blobs.multimesh.visible_instance_count = nb
 	fx.advance(dt, scroll)
+	sparks.advance(dt, scroll)
 	# Camera follows slightly and shakes on hits
 	_shake = maxf(0.0, _shake - dt * 1.2)
 	var back := clampf(s.radius * 0.35, 0.0, 1.2)
-	cam.position = Vector3(px * 0.35 + randf_range(-1, 1) * _shake * 0.4, 10.2 + back, 10.6 + back) + Vector3.UP * randf_range(-1, 1) * _shake * 0.3
-	cam.rotation = Vector3(deg_to_rad(-35.0), 0, -_lean * 0.03)
+	cam.position = Vector3(px * 0.35 + randf_range(-1, 1) * _shake * 0.4, 9.9 + back, 10.4 + back) + Vector3.UP * randf_range(-1, 1) * _shake * 0.3
+	cam.rotation = Vector3(deg_to_rad(-31.5), 0, -_lean * 0.03)
 	# HUD
 	bar.value = s.progress()
 	boss_box.visible = not s.boss.is_empty()
@@ -421,20 +429,29 @@ func _prune(nodes: Dictionary, alive: Array) -> void:
 
 func _draw_bolts(a: float) -> void:
 	var s := sim
+	var nb := 0
+	var no := 0
 	for i in s.bn:
 		var z := lerpf(s.bpz[i], s.bz[i], a)
 		var k := s.bkind[i]
-		var o := i * 16
-		var w := 0.09 if k == 0 else (0.2 if k == 1 else 0.3)
-		var l := 0.95 if k == 0 else (0.42 if k == 1 else 0.3)
-		_bolt_buf[o] = w; _bolt_buf[o + 3] = s.bx[i]
-		_bolt_buf[o + 5] = w if k != 1 else 0.06; _bolt_buf[o + 7] = 0.62
-		_bolt_buf[o + 10] = l; _bolt_buf[o + 11] = z
-		var c: Color = Color("c8ff8a") if k == 0 else (Color("ffd67a") if k == 1 else Color("7fe6ff"))
-		if s.weapon >= 3 and k == 0: c = Color("ffb347")
-		_bolt_buf[o + 12] = c.r; _bolt_buf[o + 13] = c.g; _bolt_buf[o + 14] = c.b; _bolt_buf[o + 15] = 1.0
-	if s.bn > 0: bolts.multimesh.buffer = _bolt_buf
-	bolts.multimesh.visible_instance_count = s.bn
+		var c: Color = Color("b8ff6a") if k == 0 else (Color("ffc860") if k == 1 else Color("5fd8ff"))
+		if s.weapon >= 3 and k == 0: c = Color("ff9a35")
+		# Mages throw round orbs, everyone else fires streaks
+		if k == 2:
+			_put_glow(_orb_buf, no, s.bx[i], z, 1.5, 1.5, c); no += 1
+		else:
+			_put_glow(_bolt_buf, nb, s.bx[i], z + 0.4, 0.42 if k == 0 else 0.8, 2.1 if k == 0 else 1.1, c); nb += 1
+	if nb > 0: bolts.multimesh.buffer = _bolt_buf
+	if no > 0: orbs.multimesh.buffer = _orb_buf
+	bolts.multimesh.visible_instance_count = nb
+	orbs.multimesh.visible_instance_count = no
+
+func _put_glow(buf: PackedFloat32Array, n: int, x: float, z: float, w: float, l: float, c: Color) -> void:
+	var o := n * 16
+	buf[o] = w; buf[o + 3] = x
+	buf[o + 5] = 1.0; buf[o + 7] = 0.62
+	buf[o + 10] = l; buf[o + 11] = z
+	buf[o + 12] = c.r; buf[o + 13] = c.g; buf[o + 14] = c.b; buf[o + 15] = 1.0
 
 func _draw_coins(off: float) -> void:
 	var n := mini(sim.pickups.size(), COINS)
@@ -454,6 +471,7 @@ func _draw_coins(off: float) -> void:
 func _part(parent: Node3D, id: String, at: Vector3, s := 1.0, rot := 0.0) -> MeshInstance3D:
 	var m := Stage._mi(Stage.prop(id), _dungeon)
 	m.transform = Stage._t(at.x, at.y, at.z, rot, s)
+	if SaveGame.fancy: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	parent.add_child(m)
 	return m
 
@@ -465,6 +483,9 @@ func _make_camp(r: Dictionary) -> Node3D:
 	var f := Stage.flame(0.95)
 	f.position = Vector3(-side * 0.95, 0.12, 0.25)
 	n.add_child(f)
+	var glow := Stage.light_patch(2.6, Color(1.0, 0.5, 0.18, 0.5))
+	glow.position = f.position + Vector3(0, 0.02, 0)
+	n.add_child(glow)
 	_part(n, "d_banner_shield_yellow", Vector3(side * 0.95, -0.3, -0.3), 0.55)
 	var l := Label3D.new()
 	l.text = "+%d" % r.n
@@ -495,6 +516,9 @@ func _make_chest() -> Node3D:
 		m.rotation.z = -w
 		n.add_child(m)
 	n.add_child(Node3D.new())
+	var glow := Stage.light_patch(2.8, Color(0.75, 0.4, 1.0, 0.45))
+	glow.position.y = 0.12
+	n.add_child(glow)
 	return n
 
 func _make_wall(w: Dictionary) -> Node3D:

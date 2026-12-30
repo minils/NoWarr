@@ -210,3 +210,12 @@ msgstr "Kerzengang"
 
 msgid "Misty Path"
 msgstr "Nebelpfad"
+
+msgid "Graphics"
+msgstr "Grafik"
+
+msgid "High"
+msgstr "Hoch"
+
+msgid "Low"
+msgstr "Niedrig"

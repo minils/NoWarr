@@ -2,15 +2,15 @@ extends SceneTree
 ## Writes levels/level_XX.tres. The files can be adjusted further in the editor afterwards.
 ## Columns: title, theme, sections, horde, growth, HP, heavy, fast, camps, chests, forks, narrows, boss kind, boss name, boss HP, reward
 const T := [
-	["Graveyard Gate", 0, 13, 11, 1.2, 1.0, 0.0, 0.0, 1.5, 1, 0, 0, 0, "Gatekeeper Morn", 700, 40],
-	["Silent Graves", 0, 15, 15, 1.6, 1.0, 0.0, 0.05, 1.5, 1, 1, 0, 0, "Grave Knight Osric", 1100, 55],
-	["Misty Path", 0, 16, 19, 1.8, 1.1, 0.02, 0.07, 1.5, 2, 1, 1, 1, "Necromancer Velka", 1500, 70],
-	["Crumbled Wall", 1, 17, 22, 1.9, 1.2, 0.03, 0.08, 1.5, 2, 1, 1, 0, "Reeve Harrow", 2600, 90],
-	["Court of Banners", 1, 18, 24, 2.0, 1.3, 0.04, 0.09, 1.6, 2, 2, 1, 0, "Standard-Bearer Ulf", 3600, 110],
+	["Graveyard Gate", 0, 14, 19, 1.6, 1.0, 0.0, 0.05, 1.3, 1, 0, 0, 0, "Gatekeeper Morn", 1700, 55],
+	["Silent Graves", 0, 15, 19, 1.7, 1.0, 0.0, 0.06, 1.5, 1, 1, 0, 0, "Grave Knight Osric", 2000, 70],
+	["Misty Path", 0, 16, 23, 1.8, 1.1, 0.02, 0.07, 1.5, 2, 1, 1, 1, "Necromancer Velka", 2600, 85],
+	["Crumbled Wall", 1, 17, 22, 1.9, 1.2, 0.03, 0.08, 1.5, 2, 1, 1, 0, "Reeve Harrow", 3000, 90],
+	["Court of Banners", 1, 18, 25, 2.0, 1.3, 0.04, 0.09, 1.6, 2, 2, 1, 0, "Standard-Bearer Ulf", 3900, 110],
 	["Raven Tower", 1, 18, 26, 2.0, 1.4, 0.05, 0.10, 1.6, 3, 1, 2, 1, "Raven Master Quill", 4500, 130],
 	["Candle Passage", 2, 19, 28, 2.1, 1.55, 0.05, 0.11, 1.6, 3, 2, 1, 1, "Wick Priest Yarn", 5500, 155],
-	["Hall of Bones", 2, 20, 30, 2.1, 1.7, 0.06, 0.12, 1.6, 3, 2, 2, 0, "Bone Lord Brakk", 8000, 180],
-	["Sunken Crypt", 2, 21, 32, 2.2, 1.85, 0.07, 0.13, 1.7, 3, 2, 2, 1, "Deepcaller Ysh", 10000, 210],
+	["Hall of Bones", 2, 20, 28, 2.1, 1.7, 0.06, 0.12, 1.6, 3, 2, 2, 0, "Bone Lord Brakk", 6500, 180],
+	["Sunken Crypt", 2, 21, 30, 2.2, 1.85, 0.07, 0.13, 1.7, 3, 2, 2, 1, "Deepcaller Ysh", 10000, 210],
 	["Throne of Silence", 2, 23, 34, 2.3, 2.0, 0.08, 0.14, 1.7, 4, 2, 2, 0, "The Nameless King", 14000, 300],
 ]
 

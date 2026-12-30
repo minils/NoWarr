@@ -6,9 +6,11 @@
 script = ExtResource("1_xsp1e")
 title = "Graveyard Gate"
 level_seed = 100
-slots = 13
-horde = 11
-horde_growth = 1.2
-recruits = 1.5
+slots = 14
+horde = 19
+horde_growth = 1.6
+runners = 0.05
+recruits = 1.3
 boss_name = "Gatekeeper Morn"
-boss_hp = 700.0
+boss_hp = 1700.0
+reward = 55

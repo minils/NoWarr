@@ -20,6 +20,10 @@ static func _fill(shade: Control, v: VBoxContainer, closed: Callable) -> void:
 		SaveGame.sound = not SaveGame.sound
 		Audio.apply()
 		again.call())
+	_row(v, Ui.t("Graphics"), Ui.t("High") if SaveGame.fancy else Ui.t("Low"), func():
+		SaveGame.fancy = not SaveGame.fancy
+		Ui.apply_quality(v.get_viewport())
+		again.call())
 	_row(v, Ui.t("Controls"), Ui.t("Tilt") if SaveGame.tilt else Ui.t("Swipe"), func():
 		SaveGame.tilt = not SaveGame.tilt
 		again.call())

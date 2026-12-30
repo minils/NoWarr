@@ -5,6 +5,8 @@ const R := 1.1547      ## outer radius of a tile
 const ROWS := 34
 var cam := Camera3D.new()
 var cam_z := 0.0
+var _fan: MeshInstance3D
+var _clouds: Array[MeshInstance3D] = []
 var spots: Array[Vector3] = []
 var buttons: Array[Button] = []
 var root: Control
@@ -88,19 +90,18 @@ func _choose(n: int) -> void:
 func _world() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("26345c")
+	env.background_color = Color("1c4a78")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("8f92c8")
-	env.ambient_light_energy = 0.8
+	env.ambient_light_color = Color("9aa6dc")
+	env.ambient_light_energy = 0.75
 	var we := WorldEnvironment.new(); we.environment = env
 	add_child(we)
-	var sun := DirectionalLight3D.new()
-	sun.light_color = Color("fff0d8"); sun.light_energy = 0.95
-	sun.rotation_degrees = Vector3(-48, -50, 0)
-	add_child(sun)
+	add_child(Stage.sunlight(Color("ffeccc"), 0.95, Vector3(-46, -50, 0), 34.0))
+	Ui.apply_quality(get_viewport())
 	var rng := RandomNumberGenerator.new(); rng.seed = 4
 	for i in 10:
 		spots.append(Vector3(sin(i * 1.35 + 0.4) * 2.3, 0.0, -i * 5.2))
+	var mill := spots[2] + Vector3(-1.9, 0.05, -0.4)
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for r in range(-5, ROWS):
 		for c in range(-5, 6):
@@ -112,13 +113,14 @@ func _world() -> void:
 				near = minf(near, Vector2(x, z).distance_to(_path(f)))
 			var edge := absf(x) > 6.4 + sin(z * 0.35) * 1.2 or r < -3
 			if edge:
-				st.append_from(Stage.prop("h_hex_water"), 0, Transform3D(Basis(), Vector3(x, -0.25, z)))
+				if absf(x) < 8.6 and rng.randf() < 0.3:
+					st.append_from(Stage.prop(["h_waterlily_A", "h_waterplant_A"][rng.randi() % 2]), 0, Stage._t(x, -0.3, z, rng.randf() * TAU, 1.8))
 				continue
 			var lift := 0.0 if near < 1.6 else rng.randf_range(0.0, 0.25)
 			st.append_from(Stage.prop("h_hex_grass"), 0, Transform3D(Basis(), Vector3(x, lift, z)))
-			if near < 1.5: continue
+			if near < 1.5 or Vector2(x - mill.x, z - mill.z).length() < 1.3: continue
 			var zone := clampi(int(-z / 17.0), 0, 2)
-			var pool: Array = [["h_trees_A_medium", "h_trees_B_medium", "h_trees_A_large", "h_hills_A_trees", ""],
+			var pool: Array = [["h_trees_A_medium", "h_trees_B_medium", "h_trees_A_large", "h_hills_A_trees", "h_building_home_A_green", "h_building_grain", "h_hills_B_trees", ""],
 				["h_trees_B_medium", "h_building_destroyed", "h_hills_A_trees", "h_trees_A_cut", "h_rock_single_C", ""],
 				["h_mountain_A", "h_mountain_B_grass_trees", "h_mountain_C", "h_mountain_A", "h_trees_B_medium", ""]][zone]
 			var id: String = pool[rng.randi() % pool.size()]
@@ -128,8 +130,12 @@ func _world() -> void:
 	for e in [[0, "h_building_church_green", 1.9], [3, "h_building_tower_A_yellow", -2.0], [5, "h_building_tower_A_yellow", 1.9], [1, "h_tent", 1.5], [7, "h_building_destroyed", -2.0]]:
 		var p: Vector3 = spots[e[0]]
 		st.append_from(Stage.prop(e[1]), 0, Transform3D(Basis(Vector3.UP, 0.4), p + Vector3(e[2], 0.05, -0.3)))
+	st.append_from(Stage.prop("h_windmill"), 0, Stage._t(mill.x, mill.y, mill.z, 0.0, 1.3))
 	st.append_from(Stage.prop("h_building_castle_yellow"), 0, Transform3D(Basis().scaled(Vector3.ONE * 1.5), spots[9] + Vector3(0, 0, -3.6)))
-	add_child(Stage._mi(st.commit(), Stage.atlas("hexagon", Color(0.62, 0.86, 0.82))))
+	var land := Stage._mi(st.commit(), Stage.atlas("hexagon", Color(0.50, 0.74, 0.80), {"sway": 0.03, "detail_scale": 0.55, "detail": 0.85}))
+	if SaveGame.fancy: land.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	add_child(land)
+	_alive(mill)
 	# Dotted path, golden up to the current place
 	var dot := CylinderMesh.new()
 	dot.top_radius = 0.13; dot.bottom_radius = 0.13; dot.height = 0.08; dot.radial_segments = 10; dot.rings = 0
@@ -160,6 +166,30 @@ func _world() -> void:
 	cam.rotation_degrees = Vector3(-56, 0, 0)
 	add_child(cam)
 
+## Sea, clouds, birds, petals and the windmill
+func _alive(mill: Vector3) -> void:
+	var pm := PlaneMesh.new(); pm.size = Vector2(60, 110)
+	var sea := Stage._mi(pm, Stage.material(preload("res://shaders/water.gdshader"), {"noise_tex": Stage.tex("noise.png")}))
+	sea.position = Vector3(0, -0.32, -28)
+	add_child(sea)
+	_fan = Stage._mi(Stage.prop("h_windmill_fan"), Stage.atlas("hexagon"))
+	_fan.position = mill + Vector3(0, 0.957, 0.332) * 1.3
+	_fan.scale = Vector3.ONE * 1.3
+	add_child(_fan)
+	var white := Stage.atlas("hexagon", Color("d4dcec"), {"glow": 0.08, "detail": 0.3, "bob": 0.12})
+	var rng := RandomNumberGenerator.new(); rng.seed = 9
+	for i in 9:
+		var c := Stage._mi(Stage.prop("h_cloud_big" if i % 2 == 0 else "h_cloud_small"), white)
+		c.position = Vector3(rng.randf_range(-11, 11), rng.randf_range(3.4, 4.6), -i * 6.2 + 1.0)
+		c.scale = Vector3.ONE * rng.randf_range(0.45, 0.75)
+		if SaveGame.fancy: c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		add_child(c); _clouds.append(c)
+	var low := AABB(Vector3(-7, 0.3, -54), Vector3(14, 2.1, 60))
+	Ambience.flyers(self, 18, AABB(Vector3(-12, 2.6, -54), Vector3(24, 1.6, 58)), {"col": Color("f6f8ff"), "speed": 1.6, "flap": 8.0, "size": 0.32})
+	Ambience.flyers(self, 7, AABB(spots[9] + Vector3(-3, 3.2, -6), Vector3(6, 1.2, 5)), {"col": Color("2a2038"), "circle": true, "speed": 1.4, "flap": 6.0, "size": 0.3})
+	Ambience.drift(self, 60, low, {"shape": 1, "col": Color("ffd0e4"), "col2": Color("fff2a8"), "size": 0.07, "vel": Vector3(0.5, -0.12, 0.1)}, false)
+	Ambience.drift(self, 70, low, {"col": Color("fff0a0"), "col2": Color("ffffff"), "size": 0.09, "vel": Vector3(0.1, 0.1, 0)})
+
 func _path(f: float) -> Vector2:
 	return Vector2(sin(f * 1.35 + 0.4) * 2.3, -f * 5.2)
 
@@ -179,6 +209,10 @@ func _process(dt: float) -> void:
 		cam_z += _vel
 		_vel *= pow(0.02, dt)
 	cam_z = clampf(cam_z, spots[9].z + 1.0, spots[0].z - 3.0)
+	_fan.rotation.z += dt * 0.9
+	for c in _clouds:
+		c.position.x += dt * 0.35
+		if c.position.x > 12.0: c.position.x = -12.0
 	cam.position = Vector3(0, 14.5, cam_z + 10.2)
 	for i in buttons.size():
 		buttons[i].position = cam.unproject_position(spots[i] + Vector3(0, 0.3, 0)) - buttons[i].size / 2

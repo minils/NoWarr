@@ -10,6 +10,7 @@
 | `coin`, `break`, `enemy_hurt`, `weapon_change` (.ogg) | Kenney Starter Kits (3D Platformer, FPS) | CC0 |
 | Lilita One font | Juan Montoreano | SIL OFL 1.1 |
 | Music and all other sounds | generated with `tools/make_audio.py` | own work |
+| `ground_*.jpg` paving and forest ground | Poly Haven: cobblestone_floor_001, grassy_cobblestone, monastery_stone_floor, forrest_ground_01 | CC0 |
 | `detail_*.png`, `noise.png` surface textures | generated with `tools/make_textures.py` | own work |
 | Icon | rendered with `tools/make_icon.gd` (KayKit figures) | own work / CC0 |
 

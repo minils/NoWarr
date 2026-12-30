@@ -1,0 +1,6 @@
+Textures assets/tex/ground_*.jpg from Poly Haven (https://polyhaven.com)
+cobblestone_floor_001, grassy_cobblestone, monastery_stone_floor, forrest_ground_01
+
+License: CC0 1.0 Universal (public domain dedication)
+https://polyhaven.com/license
+https://creativecommons.org/publicdomain/zero/1.0/

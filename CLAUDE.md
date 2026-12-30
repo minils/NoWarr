@@ -24,6 +24,7 @@ Use platform checks (`OS.has_feature("mobile")`) only for the sensor and the scr
 - Android: `godot --headless --path . --export-debug Phone build/NoWarr.apk` (arm64), preset `Emulator` for x86_64
 - Regenerate levels: `godot --headless --path . -s tools/make_levels.gd`
 - Rebake figures: `godot --headless --path . -s tools/bake_crowd.gd -- <folder with unpacked KayKit repos>`
+- Regenerate surface textures (`detail_*.png`, `noise.png`): `python3 tools/make_textures.py`
 
 `tools/setup_export.sh` installs Godot, the export templates and the export paths (expects the Android SDK in `/opt/android-sdk`).
 APKs are signed with `tools/debug.keystore`, a debug-only key (password `android`) so that test APKs can be installed over each other. Never use it for the Play Store.

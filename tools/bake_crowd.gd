@@ -51,9 +51,11 @@ func _run() -> void:
 			"buildings/neutral/fence_stone_straight.gltf", "decoration/nature/cloud_big.gltf", "decoration/nature/cloud_small.gltf",
 			"decoration/nature/waterlily_A.gltf", "decoration/nature/waterplant_A.gltf", "decoration/nature/hills_B_trees.gltf",
 			"decoration/props/flag_yellow.gltf", "decoration/props/resource_lumber.gltf",
-			"buildings/green/building_windmill_green.gltf", "buildings/green/building_home_B_green.gltf",
+			"buildings/green/building_home_B_green.gltf",
 			"buildings/green/building_well_green.gltf", "buildings/neutral/building_grain.gltf"]:
 		_prop("h_" + n.get_file().get_slice(".", 0), hex + n)
+	_prop("h_windmill", hex + "buildings/green/building_windmill_green.gltf", "", "fan")
+	_prop("h_windmill_fan", hex + "buildings/green/building_windmill_green.gltf", "fan")
 	var hal := _find("KayKit-Halloween-Bits", "Assets/gltf/")
 	for n in ["gravestone", "gravemarker_A", "gravemarker_B", "grave_A", "grave_B", "grave_A_destroyed", "crypt", "shrine_candles",
 			"tree_dead_large", "tree_dead_medium", "tree_dead_small", "post_lantern", "post_skull", "fence", "fence_broken", "fence_pillar",
@@ -95,7 +97,8 @@ func _rel(n: Node3D, top: Node) -> Transform3D:
 		x = x.get_parent()
 	return t
 
-func _prop(id: String, path: String) -> void:
+## only: bake just the node whose name contains this text, in its own space. skip: leave that node out.
+func _prop(id: String, path: String, only := "", skip := "") -> void:
 	var s := _load(path)
 	if s == null: return
 	var list := []
@@ -103,9 +106,11 @@ func _prop(id: String, path: String) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for m in list:
+		if only != "" and not String(m.name).contains(only): continue
+		if skip != "" and String(m.name).contains(skip): continue
 		var mesh := _mesh_of(m)
 		for i in mesh.get_surface_count():
-			st.append_from(mesh, i, _rel(m, s))
+			st.append_from(mesh, i, Transform3D.IDENTITY if only != "" else _rel(m, s))
 	var a := st.commit_to_arrays()
 	var clean := []
 	clean.resize(Mesh.ARRAY_MAX)

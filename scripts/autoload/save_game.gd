@@ -16,6 +16,7 @@ var coins := 0
 var up := {"start": 0, "damage": 0, "rate": 0, "coin": 0}
 var sound := true
 var lang := "en"        ## defaults to the system language if supported
+var fancy := true       ## high graphics: shadows, more grass and particles, full resolution
 var tilt := false       ## steer by tilting instead of swiping
 var tilt_sens := 3      ## 1 (calm) to 5 (direct)
 var current := 1        ## most recently selected level
@@ -37,6 +38,7 @@ func load_game() -> void:
 	coins = maxi(0, int(d.get("coins", 0)))
 	sound = bool(d.get("sound", true))
 	lang = str(d.get("lang", lang))
+	fancy = bool(d.get("fancy", true))
 	tilt = bool(d.get("tilt", false))
 	tilt_sens = clampi(int(d.get("tilt_sens", 3)), 1, 5)
 	var u = d.get("up", {})
@@ -46,7 +48,7 @@ func load_game() -> void:
 
 func save_game() -> void:
 	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({"unlocked": unlocked, "coins": coins, "up": up, "sound": sound, "lang": lang, "tilt": tilt, "tilt_sens": tilt_sens}))
+	if f: f.store_string(JSON.stringify({"unlocked": unlocked, "coins": coins, "up": up, "sound": sound, "lang": lang, "fancy": fancy, "tilt": tilt, "tilt_sens": tilt_sens}))
 
 func cost(id: String) -> int:
 	return roundi(UPGRADES[id].cost * pow(1.3, up[id]))
