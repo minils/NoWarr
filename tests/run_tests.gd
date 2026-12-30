@@ -54,6 +54,8 @@ func _units() -> void:
 	s = sim(); s.add_enemy(0, -20, 0); run(s, 2.0)
 	ok(s.en == 0 and s.kills == 1 and s.total() == 1, "Enemy is shot")
 	# Lanes: neither enemies nor the boss follow the squad
+	s = sim(); s.sx = -4.0; s.target_x = -4.0; s.gain(0, 5); s.add_enemy(3.0, -6.0, 0); run(s, 1.8)
+	ok(s.en == 0 and s.kills == 0 and s.total() == 5, "An enemy slipping past costs one warrior")
 	s = sim(); s.sx = -4.0; s.target_x = -4.0
 	for ty in 3: s.add_enemy(3.0, -12.0 - ty, ty)
 	run(s, 1.5)

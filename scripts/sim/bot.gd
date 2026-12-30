@@ -15,26 +15,45 @@ static func steer(s: BattleSim) -> float:
 			if cost < best_cost:
 				best_cost = cost; best = x
 		return best
-	# 2. Shoot sealed chests open, dodge at the last moment
+	# 2. Dodge a sealed chest at the last moment
 	for c in s.chests:
 		if c.z > -4.5 and c.z < 1.0: return -signf(c.x) * 2.5
-	# 3. Enemy density per lane
-	var lanes := PackedFloat32Array(); lanes.resize(9)
-	var danger := 0.0
+	# 3. Fetch recruits if the enemies can still be shot in time afterwards
+	for r in s.recruits:
+		var way: float = absf(r.x - s.sx) / MOVE
+		var eta: float = -r.z / BattleSim.SCROLL
+		if eta > -0.1 and eta < way + 0.5 and _losses(s, way * 2.0 + 0.3) - _losses(s, 0.0) <= r.n: return r.x
+	# 4. Stand in front of the closest danger: a column or a chest
+	var near := -30.0
+	var x := s.sx
 	for i in s.en:
-		if s.ez[i] > -24.0 and s.ez[i] < 0.0:
-			lanes[clampi(int(s.ex[i] + 4.5), 0, 8)] += 1.0 + (24.0 + s.ez[i]) * 0.06
-			if s.ez[i] > -9.0: danger += 1.0
-	if danger < 3.0 + s.total() * 0.4:
-		for r in s.recruits:
-			if r.z > -11.0 and r.z < 0.5: return r.x
+		if s.ez[i] < 0.0 and s.ez[i] > near: near = s.ez[i]
+	if near > -30.0:
+		var sum := 0.0
+		var n := 0
+		for i in s.en:
+			if s.ez[i] < 0.0 and s.ez[i] > near - 3.0: sum += s.ex[i]; n += 1
+		x = sum / n
 	for c in s.chests:
-		if c.z > -28.0 and danger < 6.0 + s.total() * 0.5: return c.x
-	var top := -1
-	for k in 9:
-		if lanes[k] > 0.0 and (top < 0 or lanes[k] > lanes[top]): top = k
-	if top >= 0: return top - 4.0
+		if c.z > -30.0 and c.z > near - 4.0: x = c.x
+	if near > -30.0 or not s.chests.is_empty(): return x
 	for c in s.pickups:
 		if c.z > -9.0 and c.z < 0.0: return c.x
 	if not s.boss.is_empty(): return s.boss.x
-	return s.sx
+	return x
+
+const MOVE := 7.0
+
+## Rough number of enemies that get through if the squad starts shooting after the given delay
+static func _losses(s: BattleSim, delay: float) -> int:
+	var order := []
+	for i in s.en:
+		if s.ez[i] < 0.0 and s.ez[i] > -30.0: order.append([-s.ez[i] / (s.SCROLL + s.E_SPEED[s.ety[i]]), s.ehp[i]])
+	order.sort_custom(func(a, b): return a[0] < b[0])
+	var rate := s.dps() * 0.6
+	var t := delay
+	var lost := 0
+	for e in order:
+		if t + e[1] / rate > e[0]: lost += 1
+		else: t += e[1] / rate
+	return lost

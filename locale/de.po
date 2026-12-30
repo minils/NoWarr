@@ -219,3 +219,6 @@ msgstr "Hoch"
 
 msgid "Low"
 msgstr "Niedrig"
+
+msgid "Let none slip past!"
+msgstr "Lass keinen durch!"

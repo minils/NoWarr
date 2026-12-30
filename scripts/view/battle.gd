@@ -26,6 +26,7 @@ var _acc := 0.0
 var _shake := 0.0
 var _lean := 0.0
 var _done := false
+var _warned := false         ## explained once per battle that enemies slipping past cost warriors
 var tilt := Tilt.new()
 
 var root: Control
@@ -274,6 +275,11 @@ func _consume() -> void:
 			"clash": 
 				fx.emit(at, 6, Color("e9e2cf"), 3.5, 0.14, 0.5)
 				if dying.size() < 70: dying.append([e[1], e[2], e[3], 0.0])
+			"leak":
+				sparks.emit(at, 8, Color("ff4a3a"), 3.0, 0.16, 0.5)
+				if dying.size() < 70: dying.append([e[1], e[2], e[3], 0.0])
+				if not _warned: _say(Ui.t("Let none slip past!"), 2.2)
+				_warned = true
 			"loss":
 				fx.emit(at, mini(20, 5 * e[3]), Color("ff7a5a"), 3.5, 0.13, 0.5)
 				_shake = maxf(_shake, minf(0.35, 0.06 * e[3]))

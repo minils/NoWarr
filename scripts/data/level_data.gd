@@ -37,6 +37,8 @@ func build_events() -> Array:
 	_place(special, "chest", chests, rng, 2)
 	_place(special, "divider", dividers, rng, 1)
 	_place(special, "narrow", narrows, rng, 1)
+	# Two recruits right at the start, so that a single mistake does not end the level
+	for c in 2: out.append({"t": "recruit", "d": 7.0 + c * 3.0, "x": 0.0, "cls": 0, "n": 1})
 	var last_side := 1.0
 	for i in slots:
 		var d := FIRST + i * SLOT
@@ -45,7 +47,7 @@ func build_events() -> Array:
 		var kind: String = special.get(i, "")
 		# Camps on one side ...
 		var camps := int(recruits) + (1 if rng.randf() < fmod(recruits, 1.0) else 0)
-		if i < 2: camps = maxi(camps, 3 - i)
+		if i < 2: camps = maxi(camps, 2)
 		for c in camps:
 			var roll := rng.randf()
 			var cls := 0
@@ -56,8 +58,8 @@ func build_events() -> Array:
 		# ... the horde on the other
 		var f := i / maxf(1.0, slots - 1.0)
 		var n := roundi(horde * (1.0 + horde_growth * f))
-		if i == 0: n = 4          # gentle start, since you begin with a single warrior
-		elif i < 4: n = roundi(n * (0.4 + 0.15 * i))
+		if i == 0: n = 3          # gentle start, since you begin with a single warrior
+		else: n = roundi(n * minf(1.0, 0.25 + 0.1 * i))
 		var hp := lerpf(1.0, enemy_hp, minf(1.0, i / 5.0))
 		if kind == "chest":
 			out.append({"t": "chest", "d": d + 1.0, "x": side * 2.2, "hp": (8.0 + 4.0 * i) * hp})
@@ -66,14 +68,17 @@ func build_events() -> Array:
 			out.append({"t": "wall", "d": d - 1.0, "len": 11.0, "x0": -0.5, "x1": 0.5})
 		elif kind == "narrow":
 			out.append({"t": "wall", "d": d - 2.5, "len": 3.0, "x0": 1.2 if side < 0 else -5.0, "x1": 5.0 if side < 0 else -1.2})
-		var cols := clampi(ceili(sqrt(n * 0.9)), 3, 9)
+		# The first columns arrive before the recruits: shoot first, then change lanes
+		if i < 2 and kind == "": d -= 4.0 - i
+		# A narrow column on one lane, so that a squad standing in front of it can hit all of it
+		var cols := clampi(1 + (i + 1) / 2, 1, 5)
 		for k in n:
 			var ty := 0
 			var r := rng.randf()
 			if i < 2: ty = 0
 			elif r < brutes: ty = 1
 			elif r < brutes + runners: ty = 2
-			var cx := side * 1.7 + ((k % cols) - (cols - 1) * 0.5) * 0.62
+			var cx := side * 2.4 + ((k % cols) - (cols - 1) * 0.5) * 0.58
 			out.append({"t": "enemy", "d": d + 3.0 + float(k / cols) * 0.72 + rng.randf() * 0.25,
 				"x": clampf(cx + rng.randf_range(-0.12, 0.12), -4.4, 4.4), "ty": ty, "hp": hp})
 		if rng.randf() < 0.6:

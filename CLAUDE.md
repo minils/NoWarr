@@ -6,7 +6,7 @@ Crowd shooter for Android and Linux, Godot 4.8 (GDScript, Compatibility renderer
 - Everything in the repository is in English: code, comments, tests, docs, commit messages.
 - UI texts: the English original in the code is the translation key, German lives in `locale/de.po`. Wrap formatted texts in `Ui.t()`; plain label and button texts are translated automatically. The tests fail if a translation is missing.
 - Stay distinct from "Total Battle": do not copy its look, names, texts or levels (no blue vs. red uniform figures, no light blue +1 walls, no numbered barrels).
-- Enemies and bosses keep their lane and never follow the player. Choosing the lane is the point of the game.
+- Enemies and bosses keep their lane and never follow the player. Choosing the lane is the point of the game: every enemy that slips past costs as much as a clash, so hordes come as narrow columns and recruits wait on the other side.
 - Only use assets with a clear free license. List every asset in `assets/CREDITS.md`.
 - Game logic (`scripts/sim`) knows no nodes. The view (`scripts/view`) only reads state and `events`.
 

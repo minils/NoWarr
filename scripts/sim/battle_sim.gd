@@ -296,7 +296,11 @@ func _move_enemies(scroll: float) -> void:
 				kills += 1
 				hurt(E_HIT[ty])
 				continue
-		if z > 8.0:
+		# Enemies that slip past cost as much as a clash
+		if z > reach + 0.4:
+			if state != State.LOST:
+				events.append(["leak", x, z, ty])
+				hurt(E_HIT[ty])
 			_kill(i)
 			continue
 		i += 1
@@ -464,7 +468,7 @@ func _boss() -> void:
 
 func _summon(n: int) -> void:
 	for k in n:
-		add_enemy(clampf(boss.x + rng.randf_range(-3.5, 3.5), -4.3, 4.3), boss.z + rng.randf_range(-2.5, 1.5), 0, level.enemy_hp)
+		add_enemy(clampf(boss.x + rng.randf_range(-2.0, 2.0), -4.3, 4.3), boss.z + rng.randf_range(-2.5, 1.5), 0, level.enemy_hp)
 
 func _hazards() -> void:
 	for i in range(hazards.size() - 1, -1, -1):
