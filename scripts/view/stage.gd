@@ -90,13 +90,14 @@ func _make_chunk(rng: RandomNumberGenerator, mat: Material, hexmat: Material, lo
 			var id: String = look.floor[rng.randi() % look.floor.size()] if c != 1 else look.floor[0]
 			var y := -0.1 if theme == 0 else -0.05
 			st.append_from(prop(id), 0, Transform3D(Basis(Vector3.UP, (rng.randi() % 4) * PI / 2), Vector3((c - 1) * 4.0, y, -r * 4.0 - 2.0)))
+	var fence := prop("h_fence_stone_straight").get_aabb().get_center()   # Modell sitzt am Feldrand
 	for side in [-1.0, 1.0]:
 		match theme:
 			0:
 				# Friedhof: Steinzaun, Bäume, Grabsteine
 				for k in 5:
 					if rng.randf() < 0.85:
-						sh.append_from(prop("h_fence_stone_straight"), 0, _t(side * 5.9, 0, -k * 3.2 - 1.6, 0.0, 2.8)); hex_used = true
+						sh.append_from(prop("h_fence_stone_straight"), 0, _t(side * 6.1 - fence.x * 2.8, 0, -k * 3.2 - 1.6 - fence.z * 2.8, 0.0, 2.8)); hex_used = true
 				for k in 3:
 					var id: String = ["h_trees_A_medium", "h_trees_B_medium", "h_tree_single_A", "h_trees_A_large"][rng.randi() % 4]
 					sh.append_from(prop(id), 0, _t(side * rng.randf_range(9.5, 15.0), -0.2, -rng.randf_range(0, 16), rng.randf() * TAU, rng.randf_range(2.6, 4.0)))

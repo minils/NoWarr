@@ -396,6 +396,7 @@ func _draw_world(a: float, dt: float) -> void:
 	cam.rotation = Vector3(deg_to_rad(-35.0), 0, -_lean * 0.03)
 	# Anzeigen
 	bar.value = s.progress()
+	boss_box.visible = not s.boss.is_empty()
 	lbl_coin.text = str(int(s.coins))
 	for c in 3:
 		lbl_count[c].visible = s.count[c] > 0
