@@ -15,14 +15,25 @@ static func steer(s: BattleSim) -> float:
 			if cost < best_cost:
 				best_cost = cost; best = x
 		return best
-	# 2. Dodge what is still in the way at the last moment
-	for c in s.chests + s.things:
-		var k: String = c.get("kind", "chest")
-		if c.z < -4.5 or c.z > 1.0 or k in ["cage", "convoy", "bell", "altar", "crystal", "ice"]: continue
-		if k == "rune":
-			if absf(c.x - s.sx) > 6.0: continue
-			if s.lit(c) >= 3: return c.x
-		if absf(c.x - s.sx) < c.get("w", 0.9) + s.radius + 0.3: return -signf(c.x) * 3.0
+	# 2. At the last moment: walk into full arches, dodge everything that is still closed
+	var close := s.things.filter(func(t): return t.z > -5.5 and t.z < 1.0 and not t.kind in ["bell", "altar", "crystal", "ice", "vault"] and not t.has("line"))
+	if not close.is_empty():
+		var prize := 0.0
+		var to := s.sx
+		var tight := false
+		for k in 13:
+			var x := -3.0 + k * 0.5
+			var v := -absf(x - s.sx) * 0.05
+			for t in close:
+				if absf(t.x - x) > s.grip(t) + 0.1: continue
+				tight = true
+				match t.kind:
+					"arch": v += t.count
+					"rune": v += 3.0 if s.lit(t) >= 3 else -2.0
+					"cage", "chest", "gold", "convoy": v -= s.total() / 20.0 + 1.0 if t.might > 0.0 else 0.0
+					_: v -= 3.0 + s.total() / 8.0
+			if k == 0 or v > prize: prize = v; to = x
+		if tight and absf(to - s.sx) > 0.3: return to
 	# 3. Rules of single levels: light the pumpkin with the largest crowd around it, get through the ice
 	if s.level.rule == LevelData.Rule.CHAIN:
 		var light := _pumpkin(s)
@@ -42,19 +53,26 @@ static func steer(s: BattleSim) -> float:
 		var gain: float = r.n * greed - _slip(s, r.x, way + 0.3)
 		if gain > most: most = gain; best = r.x
 	if s.state == BattleSim.State.RUN:
-		for t in s.chests + s.things:
-			var kind: String = t.get("kind", "chest")
+		for t in s.things:
+			var kind: String = t.kind
 			if t.z < -s.level.reach + 1.0 or t.z > -2.0 or t.hp <= 0.0 or kind in ["crystal", "ice"] or t.get("rest", 0.0) > 0.0: continue
 			var secs: float = t.hp / (s.dps() * 0.8)
-			var worth: float = {"cage": t.get("n", 1), "fence": 5, "altar": 6, "bell": 6, "pumpkin": 7, "portal": 15, "rune": 4, "barricade": 5}.get(kind, 8)
-			if kind == "convoy":
+			var left: float = -t.z / maxf(1.0, t.get("pace", s.scroll))
+			var worth: float = {"cage": t.get("n", 1), "altar": 6, "bell": 6, "pumpkin": 7, "portal": 15, "rune": 4, "gold": 3, "chest": 9, "vault": 5}.get(kind, 5)
+			if kind in ["convoy", "vault"]:
 				# Every cell counts for itself
 				secs /= t.left
-				worth = t.n if t.gift == "warriors" else 10
-			elif secs > -t.z / maxf(1.0, s.scroll) * 1.6 + 1.0: continue
+				worth = t.n if t.gift == "warriors" else 9
+			elif kind == "arch":
+				# What will stand in it if half of the remaining time goes into it
+				secs = 1.0
+				worth = minf(t.count + left * 0.5 * s.dps() * 0.8 / t.cost, s.dps() * 0.8 / t.cost)
+			elif secs > left + 1.0 and not t.has("line"): continue
 			if kind == "altar" and t.gift == "weapon" and s.weapon < 3: worth += 2
 			var gain: float = worth * greed - _slip(s, t.x, minf(secs, 1.0) + absf(t.x - s.sx) / MOVE)
 			gain /= 0.6 + secs + absf(t.x - s.sx) * 0.2
+			# Finish what was begun
+			if absf(t.x - s.target_x) < 0.6: gain *= 1.5
 			if gain > most: most = gain; best = t.x
 	if not is_nan(best): return best
 	# 5. Stand where the closest enemies are
@@ -111,12 +129,13 @@ static func _ice(s: BattleSim) -> float:
 		if c < cost: cost = c; best = t.x
 	return best
 
-## Rough number of enemies that get past if the squad stays at x for so long and only then turns back to the stream
+## Rough number of warriors it costs if the squad stays at x for so long and only then turns back to the stream.
+## Enemies run at the squad wherever it is, so most of them still end up in front of its shots.
 static func _slip(s: BattleSim, x: float, secs: float) -> float:
 	var w := s.radius + 0.3
 	var speed: float = s.scroll + s.E_SPEED[0] + (0.0 if s.halt.is_empty() else s.halt.push)
 	var far: float = (secs + 0.45) * speed
 	var n := 0.0
 	for i in s.en:
-		if s.ez[i] < 0.0 and -s.ez[i] < far + (0.0 if s.wagon.is_empty() or not _at_wagon(s, i) else 4.0) and absf(s.ex[i] - x) > w: n += 1.0
+		if s.ez[i] < 0.0 and -s.ez[i] < far + (0.0 if s.wagon.is_empty() or not _at_wagon(s, i) else 4.0) and absf(s.ex[i] - x) > w: n += 1.0 if _at_wagon(s, i) or not s.banners.is_empty() else 0.3
 	return n

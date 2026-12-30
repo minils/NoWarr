@@ -21,6 +21,8 @@ A squad at the bottom, a road 7 units wide, everything comes closer at 3 units p
 
 **The fork is the long target the owner misses in NoWarr.** On the right an endless queue of bottles, each with one soldier: as long as you fire there, the squad grows. On the left the stream of enemies, with better and better weapons in between (2, 4, 9, 27, 69, 97 hits). You cannot do both, and the choice comes back every few seconds. When the stream is beaten, a giant bottle with a hero remains, a last target for the whole squad.
 
+**Enemies run at the player at the end.** They march down their road in ranks. Once they are close, somewhere between a third of the screen and a few metres before the squad, they break ranks and run straight at it, one after another, whatever lane it is on. Nobody slips past. Heavy ones (soldiers with large guns, tanks, helicopters) stop at a distance, crowd together and shoot. Barrels stay on their lane and roll past. This was read from single frames of stretches 4 and 5; distances and speeds were not measured.
+
 ## Compared with NoWarr 0.8.0
 Measured with the simulated average player (all ten levels) and with the logs of stretches 2 to 5.
 
@@ -36,7 +38,7 @@ Measured with the simulated average player (all ten levels) and with the logs of
 So it is not the number of enemies that makes the reference lively. There is always a choice, one sees it coming, and firing longer always pays more. NoWarr has the bigger crowds and too few decisions.
 
 ## What follows for NoWarr
-Proposals, not decided by the owner yet:
+The owner agreed to all five, and 0.9.0 is built from them. The enemies that run at the squad were their own addition.
 1. **Always four to six targets in view**, in different lanes and visible for 15 seconds, so that the player plans ahead. Fewer enemies in return, about half.
 2. **A target without an upper limit:** a summoning arch in which one more warrior appears with every few hits. Whoever stands in it when the squad arrives joins. Its state is shown by the figures themselves, no numbers needed.
 3. **The fork as a rule of its own:** the squad holds a crossing, prisoners on one road, the stream with weapons on the other. A candidate for level 1 or 2, since it explains itself.

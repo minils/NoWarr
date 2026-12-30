@@ -10,9 +10,11 @@ hint = "Two altars, but only one gift"
 theme = 2
 level_seed = 236
 builder = ExtResource("1_jj0m5")
-distance = 920.0
-specials = PackedStringArray("altar", "rune", "altar", "portal", "altar", "crystal")
-strength = 29.68
+distance = 766.0
+track = PackedStringArray(".a.-", "l.l-", "c.x<", "a..>", "k.c>", "l.l|", "..a<", "x.g<", "w..>", "...=", "l.l-", "A..>", "c.f>", ".y.|", "m.a<", "l.l|", "p.x<", "C..>", "a.k>", "...=", "...=", "l.l-", "A.A|", "c.x<", "..f<", "l.l|", "p.C>", "y.a>", "w.m|", "l.l|", "f.A<", "..C<", "...=")
+quota = 190
+load = 0.55
+strength = 38.160000000000004
 brutes = 0.04
 runners = 0.06
 grace = 200.0

@@ -10,9 +10,11 @@ hint = "Shoot through the crystals"
 theme = 4
 level_seed = 219
 builder = ExtResource("1_6xcig")
-distance = 900.0
-specials = PackedStringArray("crystal", "portal", "crystal", "bell", "crystal", "rune")
-strength = 27.72
+distance = 786.0
+track = PackedStringArray(".a.-", "c.x-", ".y.|", "c.a|", "x..>", ".y.=", "k.c<", "a.g<", "p.x>", ".y.|", "C.a|", "...=", "w.y>", "..c>", "a.f<", "y..<", "c.k<", ".b.|", ".y.=", "A.x-", "y.c|", "p.a>", "c.f>", ".y.|", "C.C|", "..A<", "y.x<", "...=", "a.y>", "f.w|", "A..<", ".y.=", "C.x|", "...=")
+quota = 190
+load = 0.55
+strength = 35.64
 brutes = 0.03
 runners = 0.06
 grace = 200.0

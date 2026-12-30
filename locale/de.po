@@ -339,3 +339,30 @@ msgstr "Schieß die Gefängniswagen auf"
 
 msgid "A storm is coming!"
 msgstr "Ein Sturm zieht auf!"
+
+msgid "Shoot into the arch, and warriors appear"
+msgstr "Schieß in den Bogen, dann erscheinen Krieger"
+
+msgid "The great prison!"
+msgstr "Das große Gefängnis!"
+
+msgid "Prisoners or enemies? You choose."
+msgstr "Gefangene oder Feinde? Du entscheidest."
+
+msgid "Free the prisoners"
+msgstr "Befreie die Gefangenen"
+
+msgid "Free the prisoners!"
+msgstr "Befreie die Gefangenen!"
+
+msgid "The enemy is coming!"
+msgstr "Der Feind kommt!"
+
+msgid "The other way round!"
+msgstr "Jetzt andersherum!"
+
+msgid "Hold the crossing!"
+msgstr "Halte die Kreuzung!"
+
+msgid "The dead still hold it!"
+msgstr "Noch halten ihn die Toten!"

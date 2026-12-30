@@ -5,6 +5,8 @@ const SFX := {
 	"shot": ["shot", -15.0, 0.075], "kill": ["bone", -11.0, 0.05], "loss": ["enemy_hurt", -7.0, 0.12],
 	"recruit": ["recruit", -4.0, 0.05], "coin": ["coin", -10.0, 0.05], "rune": ["rune", -7.0, 0.05],
 	"weapon": ["weapon_change", -1.0, 0.1], "chest_open": ["break", -5.0, 0.1], "cell_open": ["break", -2.0, 0.08], "convoy_open": ["break", 0.0, 0.1], "chest_crash": ["break", -2.0, 0.1], "burst": ["burst", -13.0, 0.09],
+	"gold_open": ["coin", -2.0, 0.1], "arch_in": ["recruit", -9.0, 0.07], "arch_turn": ["rune", 0.0, 0.1], "arch_good": ["win", -6.0, 0.5],
+	"arch_bad": ["enemy_hurt", 0.0, 0.1], "throw": ["shot", -8.0, 0.1], "vault_open": ["blast", 2.0, 0.2],
 	"blast": ["blast", -3.0, 0.1], "boss": ["horn", -2.0, 1.0], "boss_dead": ["blast", 0.0, 0.2],
 	"chip": ["bone", -9.0, 0.06], "cage_open": ["break", -3.0, 0.06], "fence_open": ["break", -1.0, 0.1], "shatter": ["break", -6.0, 0.1],
 	"rune_full": ["rune", 0.0, 0.1], "rune_good": ["recruit", 0.0, 0.1], "rune_bad": ["enemy_hurt", 0.0, 0.1], "pumpkin_open": ["blast", -1.0, 0.1],

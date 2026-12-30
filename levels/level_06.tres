@@ -10,9 +10,11 @@ hint = "Close the portals quickly"
 theme = 1
 level_seed = 185
 builder = ExtResource("1_qlymf")
-distance = 860.0
-specials = PackedStringArray("portal", "bell", "portal", "pen", "narrow", "portal")
-strength = 23.800000000000004
+distance = 766.0
+track = PackedStringArray(".a.-", "c.x-", "p..<", "..c<", "a.k|", "x.p>", "c..>", "b.a|", "...=", "p.c-", "c.x|", "..a<", "w.p<", "k..>", "a.x>", ".b.|", "...=", "A.c-", "p.x>", ".c.|", "c.f<", "a.p<", "C..>", "b.k|", "...=", "...=", "p.A-", "x.c|", "f.c>", "p.a|", "A.w<", "b.C|", "...=")
+quota = 190
+load = 0.36
+strength = 30.6
 brutes = 0.03
 runners = 0.05
 grace = 200.0

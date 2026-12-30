@@ -17,7 +17,6 @@ var coins: MultiMeshInstance3D
 var blobs: MultiMeshInstance3D
 var dying: Array = []
 var camps := {}              ## id -> Node3D
-var chest_nodes := {}
 var rules: RuleView                 ## wagon, banners, avalanche: what only some levels have
 var frost: TextureRect              ## white rim at the bottom while the avalanche is close
 var star_row: Control
@@ -84,7 +83,7 @@ func _ready() -> void:
 	add_child(cam)
 	var warm := {"light_col": Color("fff0d0"), "rim_col": Color("c79a3a"), "shade_col": Color("5a5478")}
 	for id in ["archer", "knight", "mage"]:
-		var r := CrowdRenderer.new(id, id, 170, 0.5, warm)
+		var r := CrowdRenderer.new(id, id, 230, 0.5, warm)
 		add_child(r); heroes.append(r)
 	var cold: Dictionary = FOES[level.theme].merged({"light_col": Color("f4f0ff")})
 	foes.append(CrowdRenderer.new("minion", "skeleton", BattleSim.MAX_ENEMIES, 0.5, cold))
@@ -212,7 +211,7 @@ func _make_hud() -> void:
 	v.add_child(boss_box)
 	lbl_msg = Ui.label("", 54, Ui.GOLD, true)
 	lbl_msg.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	lbl_msg.offset_top = 330; lbl_msg.offset_left = 30; lbl_msg.offset_right = -30
+	lbl_msg.offset_top = y + 118; lbl_msg.offset_left = 30; lbl_msg.offset_right = -30
 	lbl_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl_msg.add_theme_constant_override("outline_size", 14)
 	root.add_child(lbl_msg)
@@ -343,7 +342,27 @@ func _consume() -> void:
 			"coin": sparks.emit(at, 4, Ui.GOLD, 2.4, 0.09, 0.4)
 			"burst": sparks.emit(at, 9, Color("6fe0ff"), 3.4, 0.13, 0.35, 2.0)
 			"rune": sparks.emit(at + Vector3.UP, 12, Color("ffd36a"), 3.2, 0.12, 0.6)
-			"chest_open": sparks.emit(at + Vector3.UP * 0.4, 46, Ui.GOLD, 5.0, 0.16, 0.9)
+			"chest_open", "gold_open":
+				sparks.emit(at + Vector3.UP * 1.0, 46, Ui.GOLD, 5.0, 0.16, 0.9)
+				fx.emit(at + Vector3.UP * 0.5, 14, Color("8a5a34"), 4.0, 0.18, 0.7)
+			"arch_in":
+				var here := at + ThingView.spot(mini(absi(e[3].count), 25))
+				sparks.emit(here + Vector3.UP * 0.4, 7, ThingView.LIVING if e[3].count > 0 else ThingView.DEAD, 2.6, 0.13, 0.4, 2.0)
+				if e[3].count < 0: fx.emit(here, 4, Color("e9e2cf"), 3.0, 0.12, 0.5)
+			"arch_turn":
+				for k in 24: sparks.emit(at + Vector3(cos(k * TAU / 24.0) * 1.4, 1.0 + sin(k * TAU / 24.0) * 1.4, 0.2), 1, Ui.GOLD, 2.5, 0.2, 0.6, 1.0)
+			"arch_good":
+				sparks.emit(at + Vector3.UP, 60, Ui.GOLD, 6.0, 0.18, 1.0)
+				_say(Ui.t("+%d warriors!") % e[3], 1.4)
+			"arch_bad":
+				if e[3] < 0:
+					sparks.emit(at + Vector3.UP, 40, ThingView.DEAD, 5.0, 0.17, 0.8)
+					_say(Ui.t("The dead still hold it!"), 1.6); _shake = 0.3
+			"throw": fx.toss(Vector3(e[1], 1.6, e[2]), Vector3(e[3] + randf_range(-0.6, 0.6), 0.7, -0.5), Color("e9e2cf"), 0.3, 0.55)
+			"vault_open":
+				fx.emit(at + Vector3.UP * 2.0, 90, Color("8a5a34"), 9.0, 0.34, 1.2)
+				sparks.emit(at + Vector3.UP * 2.5, 120, Ui.GOLD, 9.0, 0.24, 1.3, 5.0)
+				_shake = 0.6
 			"weapon":
 				# The whole squad lights up with the new weapon
 				sparks.emit(at + Vector3.UP, 30, Ui.GOLD, 5.0, 0.16, 0.9)
@@ -351,7 +370,7 @@ func _consume() -> void:
 				_glint = 1.0
 				_say(Ui.t(e[3]) + "!", 1.4)
 			"cell_open":
-				var up := at + ThingView.cell(e[3].left, e[3].cells)
+				var up := at + ThingView.cell(e[3].left, e[3].cells) * (ThingView.VAULT if e[3].kind == "vault" else 1.0)
 				fx.emit(up, 18, Color("8a5a34"), 5.0, 0.2, 0.8)
 				sparks.emit(up, 16, Ui.GOLD, 4.5, 0.15, 0.7)
 				_shake = maxf(_shake, 0.12)
@@ -411,6 +430,7 @@ func _consume() -> void:
 				_shake = 0.6
 				_say(Ui.t("The avalanche has caught you!"), 1.8)
 			"boss":
+				lbl_msg.offset_top += 130      # below the name and the bar of the boss
 				boss_box.visible = true
 				_say(Ui.t(e[3]), 2.4)
 			"boss_hit": sparks.emit(at + Vector3.UP * randf_range(0.6, 2.2), 1, Color("ffe6a0"), 2.0, 0.12, 0.25)
@@ -483,22 +503,44 @@ func _draw_world(a: float, dt: float) -> void:
 		if not camps.has(r.id): camps[r.id] = _make_camp(r)
 		camps[r.id].position = Vector3(r.x, 0, z)
 	_prune(camps, waiting)
+	var haulers := []
+	var waiting_foes := []
 	for t in s.things:
 		if not thing_nodes.has(t.id):
 			thing_nodes[t.id] = ThingView.new(t, level.theme, _dungeon, _halloween)
 			add_child(thing_nodes[t.id])
 		var z: float = t.z + off
-		thing_nodes[t.id].position = Vector3(t.x, 0, z)
-		thing_nodes[t.id].show_state(t, dt)
+		var view: ThingView = thing_nodes[t.id]
+		var moved: float = z - view.position.z if view.has_meta("seen") else 0.0
+		view.set_meta("seen", true)
+		view.position = Vector3(t.x, 0, z)
+		view.show_state(t, dt, scroll * dt - moved)
 		if t.kind == "cage" or (t.kind == "altar" and t.gift == "warriors"):
 			var h := heroes[t.cls]
-			for k in t.n:
-				var r: float = 0.0 if t.n == 1 else 0.36 + 0.05 * t.n
-				h.add(t.x + cos(k * TAU / t.n + 0.5) * r, 0.0 if t.kind == "cage" else 0.42, z + sin(k * TAU / t.n + 0.5) * r * 0.8, h.anims.cheer, t.id * 3.0 + k * 5.0)
+			var many := mini(t.n, 10)        # there is no room for more, and every figure costs
+			for k in many:
+				var r: float = 0.0 if many == 1 else minf(0.36 + 0.05 * many, 0.8) * (1.0 if k % 3 else 0.45)
+				h.add(t.x + cos(k * TAU / many + 0.5) * r, view.lift if t.kind == "cage" else 0.42 + view.body.position.y, z + sin(k * TAU / many + 0.5) * r * 0.8, h.anims.cheer, t.id * 3.0 + k * 5.0)
+		if t.kind == "arch":
+			# Whoever has been called stands in the arch, or the dead who still hold it
+			for k in mini(absi(t.count), 25):
+				var at := ThingView.spot(k)
+				if t.count > 0: heroes[t.cls].add(t.x + at.x, view.body.position.y, z + at.z, heroes[t.cls].anims.cheer, t.id * 3.0 + k * 5.0)
+				else: waiting_foes.append(Vector3(t.x + at.x, view.body.position.y, z + at.z))
+		if not view.wheels.is_empty() and t.kind != "convoy" and t.kind != "vault":
+			# Two skeletons haul the cart away from the squad, or push it towards a squad that stands still
+			var away: bool = scroll > absf(t.pace) or t.pace < 0.0
+			for k: float in [-0.4, 0.4]: haulers.append([t.x + k, z - 2.1, -1.0 if away else 1.0, absf(scroll * dt - moved) > 0.2 * dt])
+		if t.kind == "vault":
+			for c in t.left:
+				var at := ThingView.cell(c, t.cells) * ThingView.VAULT
+				for k in 4: heroes[(t.cls + c) % 3 if t.cells > 1 else t.cls].add(t.x + at.x + (k - 1.5) * 0.42, at.y + 0.1, z + (k % 2) * 0.5 - 0.2, heroes[(t.cls + c) % 3].anims.cheer, c * 7.0 + k * 5.0)
+			nb = _blob(nb, t.x, z, 8.0)
 		if t.kind == "convoy":
+			var many := mini(t.n, 2 if z < -32.0 else 3)
 			for c in t.left:
 				var at := ThingView.cell(c, t.cells)
-				for k in mini(t.n, 3): heroes[t.cls].add(t.x + at.x + (k - (mini(t.n, 3) - 1) * 0.5) * 0.36, at.y, z + (k % 2) * 0.3 - 0.1, heroes[t.cls].anims.cheer, t.id * 3.0 + c * 7.0 + k * 5.0, 0.0, 1.0, 0.85)
+				for k in many: heroes[t.cls].add(t.x + at.x + (k - (many - 1) * 0.5) * 0.36, at.y, z + (k % 2) * 0.3 - 0.1, heroes[t.cls].anims.cheer, t.id * 3.0 + c * 7.0 + k * 5.0, 0.0, 1.0, 0.85)
 			nb = _blob(nb, t.x, z, 4.6)
 		if t.kind == "ice" and t.n > 0:
 			# Frozen in the middle of a movement
@@ -541,8 +583,10 @@ func _draw_world(a: float, dt: float) -> void:
 			heads += 1
 	# Two brutes pull every prison wagon
 	for t in s.things:
-		if t.kind == "convoy" and t.get("drive", 0.0) > 0.0:
-			for k: float in [-0.5, 0.5]: foes[1].add(t.x + k, 0.0, t.z + off - 2.4, w1, k * 9.0, 0.0, -1.0, 0.8)
+		if t.kind == "convoy" and t.has("pace"):
+			for k: float in [-0.5, 0.5]: foes[1].add(t.x + k, 0.0, t.z + off - 2.4, w1, k * 9.0, 0.0, -1.0 if scroll > t.pace else 1.0, 0.8)
+	for h in haulers: foes[0].add(h[0], 0.0, h[1], w0, h[0] * 9.0, 0.0, h[2], 1.0, not h[3])
+	for f: Vector3 in waiting_foes: foes[0].add(f.x, f.y, f.z, w0, f.x * 9.0 + f.z)
 	if masks:
 		if heads > 0: masks.multimesh.buffer = _mask_buf
 		masks.multimesh.visible_instance_count = heads
@@ -567,17 +611,7 @@ func _draw_world(a: float, dt: float) -> void:
 		nb = _blob(nb, bx, bz, 3.6)
 		boss_bar.value = clampf(b.hp / b.max, 0.0, 1.0)
 	boss_view.finish()
-	# Chests, walls, warning areas
-	for c in s.chests:
-		if not chest_nodes.has(c.id): chest_nodes[c.id] = _make_chest()
-		var node: Node3D = chest_nodes[c.id]
-		node.position = Vector3(c.x, 0, c.z + off)
-		node.scale = Vector3.ONE * (1.0 + 0.07 * c.flash)
-		var left := ceili(c.hp / c.max * 5.0)
-		for k in 5: node.get_child(k + 1).visible = k < left
-		node.get_child(6).rotation.y += dt
-		nb = _blob(nb, c.x, c.z + off, 3.0)
-	_prune(chest_nodes, s.chests)
+	# Walls, warning areas
 	for w in s.walls:
 		if not wall_nodes.has(w.id): wall_nodes[w.id] = _make_wall(w)
 		wall_nodes[w.id].position.z = w.z + off
@@ -700,29 +734,6 @@ func _make_camp(r: Dictionary) -> Node3D:
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.position = Vector3(0, 1.95, 0)
 	n.add_child(l)
-	return n
-
-func _make_chest() -> Node3D:
-	var n := Node3D.new()
-	add_child(n)
-	_part(n, "d_chest_gold", Vector3.ZERO, 1.25)
-	# Five rune seals in an arc above the chest
-	for k in 5:
-		var m := MeshInstance3D.new()
-		var pr := PrismMesh.new(); pr.size = Vector3(0.34, 0.42, 0.12)
-		m.mesh = pr
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.albedo_color = Color("ffd36a").lerp(Ui.VIOLET, k / 4.0)
-		m.material_override = mat
-		var w := (k - 2) * 0.42
-		m.position = Vector3(sin(w) * 1.5, 1.35 + cos(w) * 1.05, 0.3)
-		m.rotation.z = -w
-		n.add_child(m)
-	n.add_child(Node3D.new())
-	var glow := Stage.light_patch(2.8, Color(0.75, 0.4, 1.0, 0.45))
-	glow.position.y = 0.12
-	n.add_child(glow)
 	return n
 
 func _make_wall(w: Dictionary) -> Node3D:

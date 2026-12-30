@@ -50,6 +50,13 @@ func emit(at: Vector3, count: int, col: Color, speed: float, size := 0.12, life 
 		_size[i] = size * randf_range(0.6, 1.3)
 		_grav[i] = grav
 
+## Throws something from one place to another in so many seconds
+func toss(from: Vector3, to: Vector3, col: Color, size: float, secs: float) -> void:
+	emit(from, 1, col, 0.0, size, secs, 14.0)
+	var i := mini(_n, CAP) - 1
+	_p[i] = from; _life[i] = secs; _size[i] = size
+	_v[i] = (to - from) / secs + Vector3.UP * 7.0 * secs
+
 func advance(dt: float, scroll: float) -> void:
 	var i := 0
 	while i < _n:

@@ -1,55 +1,46 @@
 extends LevelBuilder
 ## Flight. An avalanche follows the squad and gains ground at every wall of ice.
 ## The stream piles up behind the walls. Their thin part breaks quickly, the thick one holds frozen warriors.
+## Nothing is on wheels here: what the squad does not open in passing is lost to the snow.
+
+## Everything rushes past, so there is less to win than elsewhere
+func curve(d: float) -> float:
+	return lv.might(d) * 0.45
+
+func field(d: float, list: Array, load := 0.42, gap := 11.0) -> void:
+	rows(d, list, load, gap, false)
 
 func _build() -> void:
-	first_cage(4)
-	wheat(33, 0, 4, 8)
-	cage(44, 0, 4)
-	coins(48, 0)
+	opening()
 	# Act 1: a thin wall, plenty of time
 	say(52, "Break through the ice!")
-	ice(76, [[3.6, 0], [2.6, 0], [3.6, 0]])
-	stream([[82, RIGHT, 4], [140, RIGHT, 5]], 0.59)
-	cage(96, LEFT, 4)
-	recruits(108, LEFT, 3)
-	ice(134, [[2.9, 0], [4.4, 5]])
+	field(60, [".a.-"])
+	ice(76, [[3.0, 0], [2.2, 0], [3.0, 0]])
+	field(88, ["c..>", "a.x>", "..c>", ".a.>"])
+	ice(134, [[2.4, 0], [4.0, 5]])
 	# Act 2: quick or worthwhile
 	say(142, "Frozen warriors!")
-	stream([[146, LEFT, 5], [226, LEFT, 6]], 0.59)
-	convoy(172, RIGHT, 6, 3, 1, 1.2, 0.45)
-	ice(214, [[6.0, 6], [3.6, 0], [7.3, 9]])
-	stream([[226, LEFT, 6], [238, RIGHT, 6], [300, RIGHT, 7]], 0.65)
-	chest(238, LEFT)
-	forge(262, LEFT, 2, 1.6, 0.4)
-	ice(302, [[3.6, 0], [7.0, 8]], 1)
-	stream([[306, LEFT, 6], [372, LEFT, 7]], 0.65)
-	pen(326, RIGHT, 6)
-	cage(344, RIGHT, 5, 1)
-	ice(372, [[7.3, 9], [3.6, 0]], 2)
+	field(146, ["x.a<", "..c<", "k..<", "..w<", ".a.<", "c.g<"])
+	ice(214, [[5.0, 6], [3.0, 0], [6.2, 9]])
+	field(226, ["a.x>", "c..>", "f.a>", "..C>", "a..>", ".x.>"])
+	ice(294, [[3.0, 0], [6.0, 8]], 1)
+	field(306, ["..a<", "x.c<", "..A<", ".C.<", "..f<"])
+	ice(364, [[6.2, 9], [3.0, 0]], 2)
 	# Act 3: the stream gathers behind the ice, a crystal helps with both
-	say(380, "They wait behind the ice!")
-	recruits(384, 0, 3)
-	crystal(402, 1.2)
-	stream([[398, 0, 9], [440, 0, 9]], 0.91)
-	ice(412, [[4.4, 0], [3.9, 0], [6.5, 8]])
-	stream([[446, RIGHT, 7], [512, RIGHT, 8]], 0.72)
-	convoy(462, LEFT, 6, 5, 0, 1.2, 0.35)
-	chest(514, LEFT)
-	crystal(520, -1.4)
-	stream([[520, 0, 9], [560, 0, 10]], 0.98)
-	ice(530, [[7.0, 9], [4.2, 0]])
-	forge(570, LEFT, 2, 1.4, 0.3)
-	stream([[564, RIGHT, 8], [612, RIGHT, 8]], 0.72)
-	ice(618, [[3.9, 0], [7.3, 10]], 2)
-	# Act 4: three walls in a row and the mountain right behind
-	say(626, "Run for it!")
-	recruits(630, 0, 4)
-	stream([[632, 0, 10], [780, 0, FULL]], 0.91)
-	ice(664, [[4.2, 0], [5.7, 0], [4.2, 0]])
-	chest(690, 0)
-	crystal(708, 0)
-	ice(716, [[5.7, 0], [3.9, 0], [5.7, 0]])
-	ice(764, [[4.4, 0], [4.4, 0]])
-	decor("gate", 800)
-	coins(786, 0, 10)
+	say(372, "They wait behind the ice!")
+	field(376, ["a.c|", ".y.|", "C.x|"], 0.55)
+	ice(412, [[3.8, 0], [3.2, 0], [5.6, 8]])
+	field(424, ["a..>", "x.k>", "w..>", "A.c>", "..g>", "f..>", "a.C>"])
+	ice(506, [[5.2, 8], [3.4, 0]])
+	field(518, ["y.x|", "A.a|", "c.C|", ".f.|"], 0.55)
+	ice(566, [[3.4, 0], [6.4, 10]], 2)
+	# Act 4: two walls in a row, then the great prison, and the mountain right behind
+	say(574, "Run for it!")
+	recruits(578, 0, 4)
+	field(588, ["A.x|", ".y.|", "a.C|"], 0.6)
+	ice(624, [[3.6, 0], [4.8, 0], [3.6, 0]])
+	field(636, ["C.f|", ".A.|", "x.a|"], 0.6)
+	ice(672, [[4.6, 0], [3.4, 0], [4.6, 0]])
+	halt(690, [["The great prison!", [[0.0, func(): vault(0.0, 7.0)], [0.5, func(): stream([[44, 0, 9], [120, 0, FULL]], 0.6)]]]])
+	decor("gate", 730)
+	coins(702, 0, 10)

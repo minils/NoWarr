@@ -1,16 +1,21 @@
 [gd_resource type="Resource" script_class="LevelData" format=3]
 
-[ext_resource type="Script" path="res://scripts/data/levels/march.gd" id="1_mv4m2"]
+[ext_resource type="Script" path="res://scripts/data/levels/silent_graves.gd" id="1_mv4m2"]
 [ext_resource type="Script" path="res://scripts/data/level_data.gd" id="2_biwnt"]
 
 [resource]
 script = ExtResource("2_biwnt")
 title = "Silent Graves"
-hint = "Charge the rune stones"
+hint = "Prisoners or enemies? You choose."
 level_seed = 117
+rule = 5
+goal = "Free the prisoners"
+star_at = Vector2(0.6, 0.95)
 builder = ExtResource("1_mv4m2")
-specials = PackedStringArray("rune", "fork", "pen", "rune", "narrow")
-strength = 15.96
+distance = 512.0
+track = PackedStringArray()
+quota = 190
+strength = 20.520000000000003
 brutes = 0.01
 runners = 0.03
 grace = 200.0

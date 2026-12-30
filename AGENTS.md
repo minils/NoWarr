@@ -3,38 +3,39 @@
 Crowd shooter for Android and Linux, Godot 4.8 (GDScript, Compatibility renderer). A squad runs up a track and shoots by itself, the player only steers left and right.
 This file is the single source of instructions; `CLAUDE.md` just includes it.
 
-## State (version 0.8.0)
+## State (version 0.9.0)
 Playable from start to end: map with 10 levels, 5 places, stars, upgrades, sound, swipe and tilt controls, English and German. All checks pass.
-0.8.0 has not been run on a phone by the agent. An early 0.1.x build ran at 90 to 104 FPS on the owner's phone; since then the crowds have grown to 90 to 200 enemies on average, with peaks of 230 to 700 (`MAX_ENEMIES`, reached in level 2). Watch the FPS counter (bottom left, debug builds).
+0.9.0 has not been run on a phone by the agent. An early 0.1.x build ran at 90 to 104 FPS on the owner's phone. Load per picture, counted without a GPU in levels 1, 2, 3 and 6: 150 to 270 draw calls and up to 1.1 million triangles, against 95 to 240 and 0.9 million in 0.8.0. Most triangles are warriors (2400 each, a skeleton has 570). Watch the FPS counter (bottom left, debug builds).
 
-## Start here: the stream waits for the owner's verdict
+## Start here: 0.9.0 waits for the owner's verdict
 History of the verdicts:
 - 0.6.0: "The levels are really boring now. Exactly the same thing happens every time." Answer in 0.7.0: own rules for four trial levels, stars.
-- 0.7.0: **"Right direction, but still quite sluggish. Too slow overall. Too few enemies. Nothing to shoot at for longer to get more warriors. In the original game it is a stream of enemies rather than single clumps. The weapons have to get stronger over time to cope with the stream."**
+- 0.7.0: **"Right direction, but still quite sluggish. Too slow overall. Too few enemies. Nothing to shoot at for longer to get more warriors. In the original game it is a stream of enemies rather than single clumps. The weapons have to get stronger over time to cope with the stream."** Answer in 0.8.0: faster, a stream, prison wagons, nine weapons.
+- 0.8.0: no verdict on playing it. A bot measured the owner's reference game instead (`docs/reference_gameplay.md`), and the owner agreed to build 0.9.0 from the five conclusions. While it was being built they added: **enemies shall run at the player at the end, "not like in the old version but like in Top War"**.
 
-Answer in 0.8.0, in all ten levels:
-- **Pace:** the squad runs 7 m/s (was 4.6), enemies, shots and fire rate are faster as well.
-- **Stream** (`LevelBuilder.stream`): enemies come without a pause, wander from lane to lane, 4400 to 7500 kills per level (was 400 to 1600).
-- **Prison wagons** (`convoy`): flee in front of the squad, and every few seconds of fire burst another cell and free warriors at once. `forge` is the same with weapons in it.
-- **Weapons** (`BattleSim.ARMS`): nine steps with their own colour and size of shots, usually 5 to 10 finds per level. The stream gets tougher along the same curve, `LevelData.might()`.
-- **Force carries on:** a shot stronger than its victim hits the next one, so that power is always visible.
+What is new in 0.9.0:
+- **Rows of targets on three lanes** (`LevelBuilder.rows`), one every 20 m, about three seconds. Most are on carts that the squad catches up with slowly (`PACE`), so four to five are in view on average, each for 15 seconds. About half as many enemies at once in return (65 to 120 on average).
+- **The arch of the called** (`arch`): first the dead in it have to fall, then every few hits one more warrior steps out, without a limit, but each one takes 10 % more than the one before.
+- **Crossing** (level 2): an endless line of prisoners on one road, the stream with weapons on the other.
+- **The great prison** (`vault`) at the end of every level but the last. It takes the whole squad, pays floor by floor, and its end is the end of its guards.
+- **Enemies run at the squad** once they are closer than `RUSH`, whatever lane it is on, so nobody slips past. Heavy ones stop in front of a squad that stands still and throw bones. Exceptions: whoever is on the harvest wagon's lane attacks the wagon, and in a siege those far off to the side go for the banners.
 
 | Level | Rule | What it is about |
 |---|---|---|
+| 2 Silent Graves | `CROSSING` | Two roads, prisoners or enemies, only one can be under fire |
 | 3 Pumpkin Field | `CHAIN` | The stream is too tough to shoot, pumpkins in it set each other off, later they roll |
 | 4 Harvest Road | `ESCORT` | A wagon drives ahead on its own lane and loses cargo when hit |
-| 5 Court of Banners | `SIEGE` | The squad stands still, whoever slips past tears down banners |
+| 5 Court of Banners | `SIEGE` | The squad stands still, whoever gets past tears down banners |
 | 7 Frost Pass | `FLIGHT` | An avalanche follows, the stream piles up behind walls of ice, thick parts hold frozen warriors |
 
-**Read `docs/reference_gameplay.md` before the next round.** It holds what a bot measured in the owner's reference game: five to six targets in view all the time (NoWarr: about one), targets that pay more the longer one fires, and far fewer enemies than here. Its proposals still need the owner's decision.
-
-Levels 1, 2, 6, 8, 9 and 10 share `march.gd` and differ in their specials. **Get the verdict on the stream before giving them rules of their own.** Ideas shown to the owner: 1 blow up a large prison, 2 night with lanterns to shoot at, 6 hunt a fleeing portal mage, 8 crystals that redirect shots, 9 altars that give and take, 10 the king interferes on the way and uses all rules. Two more ideas were put off for later: forks with a safe and a rich way, and choosing one of three gifts after every act.
+Levels 1, 6, 8, 9 and 10 share `march.gd` and differ in their rows (`ROWS` in `make_levels.gd`). **Get the verdict before giving them rules of their own.** Ideas shown to the owner: 6 hunt a fleeing portal mage, 8 crystals that redirect shots, 9 altars that give and take, 10 the king interferes on the way and uses all rules. Put off for later: choosing one of three gifts after every act.
+Known weakness: the stars of level 3 hardly depend on how well one plays (the bot always gets a score around 0.4).
 
 ## What the owner has asked for so far
 Later wishes override earlier ones.
 - Start with one warrior, +1 adds one, more warriors shoot more. Levels on a map, unlocked one after another. Fantasy style, weapon chests, coins, upgrades, sound.
-- Enemies must **not** follow the player into another lane: "that is the whole point of the game".
-- An enemy that slips past costs a warrior. (Since 0.8.0 a breakthrough of the stream takes only a share of the squad per second, `_pay()`.)
+- Enemies run at the player at the end, the way Top War does it. This is the latest wish and replaces "enemies must not follow the player into another lane". From afar they still keep to the stream.
+- An enemy that gets through costs a warrior. (Since 0.8.0 a breakthrough of the stream takes only a share of the squad per second, `_pay()`.)
 - A new style every few levels, and new things to shoot at. Fences that open under fire and free recruits were the owner's own example.
 - The look since 0.5.0 was praised ("really cool"). Keep it.
 - 0.5.0 (35 to 60 s per level) was "much too hard and much too short". Wanted: much, much longer, and the boss only in level 10.
@@ -42,19 +43,20 @@ Later wishes override earlier ones.
 - 0.6.0 is long and easy, but boring. Do not answer that by simply making it hard or short again.
 - For 0.7.0 they chose: own rule per level, winning easy and stars hard, trial levels before all ten.
 - For 0.8.0 see the verdict on 0.7.0 above: faster, a stream, long targets that pay warriors, growing weapons.
+- For 0.9.0: always four to six targets in view, the arch, the crossing, a great last target, same length as before.
 - The owner writes German, so answer in German. They judge by playing on the phone: finish a round of work with an APK and say plainly what was not tested.
 
 ## Rules
 - Everything in the repository is in English: code, comments, tests, docs, commit messages.
 - UI texts: the English original in the code is the translation key, German lives in `locale/de.po`. Wrap formatted texts in `Ui.t()`; plain label and button texts are translated automatically. The tests fail if a translation is missing.
 - Stay distinct from "Total Battle": do not copy its look, names, texts or levels (no blue vs. red uniform figures, no light blue +1 walls, no numbered barrels or gates).
-- Enemies and bosses keep their lane and never follow the player.
-- Things on the track show their state by their parts (bars, runes, candles), never by numbers.
+- Enemies keep to the stream until they are close, then they run straight at the squad. The boss keeps its lane.
+- Things on the track show their state by their parts and figures (bars, runes, warriors in an arch), never by numbers.
 - Only use assets with a clear free license. List every asset in `assets/CREDITS.md`.
 - Game logic (`scripts/sim`) knows no nodes. The view (`scripts/view`) only reads state and `events`.
 - One project for Linux and Android: same code, same scenes, same renderer. Use platform checks (`OS.has_feature("mobile")`) only for the sensor and the screen cutout.
 
-Current design, open to change if it makes the game better: about 1:45 to 3 minutes per level, a new place every two levels, the opening without steering (`first_cage` and `wheat`), a stream that asks for 60 to 90 % of the expected firepower, the great horde at the end. Weak squads get help (`aid`, reinforcements in `_rescue`), strong ones a slightly tougher stream (`_pressure`). Winning is easy, stars are hard: failing the goal of a level costs stars, never the victory; the victory alone opens the next level. `tests/run_tests.gd` checks some of this; change those tests together with the design.
+Current design, open to change if it makes the game better: about 2 to 3 minutes per level, a new place every two levels, the opening without steering (`opening()`), rows of targets on three lanes, a stream that takes 40 to 60 % of the expected firepower, storms in between, the great prison at the end. Weak squads get help (`aid`, reinforcements in `_rescue`), but only while the player steers (`DOZE`): standing still has to lose. Strong squads meet a tougher stream and tougher locks (`_pressure`). Winning is easy, stars are hard: failing the goal of a level costs stars, never the victory; the victory alone opens the next level. `tests/run_tests.gd` checks some of this; change those tests together with the design.
 
 ## Where things are
 | Path | Content |
@@ -62,20 +64,23 @@ Current design, open to change if it makes the game better: about 1:45 to 3 minu
 | `scripts/sim/battle_sim.gd` | All rules of a battle: 30 ticks per second, seeded. x runs across, z towards the squad (squad at 0, enemies negative). Things to shoot open live in `things` and are handled in `_open()` and `_touch()` |
 | `scripts/sim/bot.gd` | Simple player for tests, balancing and screenshots. Teach it every new rule, otherwise its results mean nothing |
 | `scripts/data/level_data.gd` | Level format and `might()`, the expected firepower everything scales with |
-| `scripts/data/level_builder.gd` | Base of all levels: stream, prison wagons, cages, pumpkins, ice, halts and so on |
+| `scripts/data/level_builder.gd` | Base of all levels: rows of targets, stream, arches, prison wagons, cages, pumpkins, ice, halts and so on |
 | `scripts/data/levels/` | What happens in each level; `march.gd` serves all levels without a rule of their own |
 | `tools/make_levels.gd` | Table of all levels, writes `levels/*.tres`. Running it overwrites changes made by hand there |
 | `scripts/view/battle.gd` | Draws the battle, effects, HUD, input |
-| `scripts/view/thing_view.gd` | Look of cages, runes, bells and so on |
+| `scripts/view/thing_view.gd` | Look of carts, cages, arches, the great prison and so on |
+| `scripts/view/kit.gd` | Joins simple shapes to one mesh, so that a cart costs few draw calls. Use it for everything built from shapes |
 | `scripts/view/rule_view.gd` | Look of wagon, banners, gates and avalanche |
 | `scripts/view/stage.gd`, `ambience.gd` | The five places: light, ground, scenery, sky, flying things |
 | `scripts/view/crowd_renderer.gd`, `shaders/crowd.gdshader` | Hundreds of figures in one draw call, animation baked into textures |
 | `docs/reference_gameplay.md` | What the reference game does differently, with measurements |
 | `scripts/ui/`, `scripts/autoload/` | Map, upgrades, settings; save game and audio |
 
-**Adding a thing to shoot at:** a helper in `LevelBuilder`, effect in `BattleSim._open()` and `_touch()`, look in `ThingView`, effects for its event in `battle.gd` `_consume()`, sound in `audio.gd`, behaviour in `bot.gd`, a unit test in `_things()`. For the march levels also an entry in `March.SPECIALS` and `_special()`, then use it in `make_levels.gd`.
+**A row of targets** is a short text such as `"c.x<"`: what comes on the left, middle and right lane (`target()` lists the letters, `.` is nothing), then where the stream is (`<` `|` `>`, `=` storm across the width, `-` none). Leave at least one lane free, because running into something that is still closed costs warriors. `rows()` works on the march and in the waves of a halt.
 
-**Making a level by hand:** a file in `scripts/data/levels` that extends `LevelBuilder`, an entry in `MADE` in `make_levels.gd` (rule, stars, goal), then run that tool. A new rule goes into `LevelData.Rule`, `BattleSim` (section "Rules of single levels", `score()`), `RuleView`, `bot.gd` and `_rules()` in the tests. State toughness in seconds of expected firepower (`might(d) * secs`) or as `load` of the stream, never as fixed hit points. Enemies walk, so they arrive 14 m before their place on the track; a wagon keeps its lane busy for about 60 m.
+**Adding a thing to shoot at:** a helper and a letter in `LevelBuilder`, effect in `BattleSim._open()` and `_touch()`, look in `ThingView`, effects for its event in `battle.gd` `_consume()`, sound in `audio.gd`, behaviour in `bot.gd`, a unit test in `_things()`, then use it in the rows of `make_levels.gd`.
+
+**Making a level by hand:** a file in `scripts/data/levels` that extends `LevelBuilder`, an entry in `MADE` in `make_levels.gd` (rule, stars, goal), then run that tool. A new rule goes into `LevelData.Rule`, `BattleSim` (section "Rules of single levels", `score()`), `RuleView`, `bot.gd` and `_rules()` in the tests. State toughness in seconds of expected firepower (`force(d) * secs`) or as `load` of the stream, never as fixed hit points. Enemies walk, so they arrive 14 m before their place on the track; carts reach the squad at their place.
 
 ## Developing and testing
 - Play: `godot --path .` (drag the mouse, arrow keys or A/D, Esc = pause; with tilt controls the keys simulate the sensor)
@@ -83,7 +88,7 @@ Current design, open to change if it makes the game better: about 1:45 to 3 minu
 - Logic only: `godot --headless --path . -s tests/run_tests.gd` (includes a bot that plays all levels; also expects that standing still loses; `-- rules` skips the bot, `-- levels` runs only the bot)
 - UI only: `xvfb-run -a godot --path . --audio-driver Dummy --resolution 360x780 -s tests/ui_flow.gd`
 - Screenshot: `xvfb-run -a godot --path . --audio-driver Dummy --fixed-fps 60 --resolution 720x1560 -s tests/shot.gd -- battle 1 5,20 <folder>` (the folder must exist)
-- Difficulty: `godot --headless --path . -s tools/tune.gd -- 1 3` (levels 1 to 3, a few seconds each). Wanted: careful, average and clumsy players win everything, novices most of it, and three stars stay rare for all but the careful
+- Difficulty: `godot --headless --path . -s tools/tune.gd -- 1 3` (levels 1 to 3, about ten seconds each; the first line shows targets in view, enemies, squad and firepower against `might()`). Wanted: careful, average and clumsy players win everything, novices most of it, and three stars stay rare for all but the careful
 
 The bot measures difficulty, not fun. It won everything in 0.6.0, which the owner found boring, and nearly everything in 0.5.0, which the owner found far too hard.
 

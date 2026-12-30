@@ -6,11 +6,14 @@
 [resource]
 script = ExtResource("2_dpay0")
 title = "Graveyard Gate"
-hint = "Shoot the prison wagons open"
+hint = "Shoot into the arch, and warriors appear"
 level_seed = 100
 builder = ExtResource("1_p6a7c")
-distance = 720.0
-specials = PackedStringArray("rune", "pen")
+distance = 746.0
+track = PackedStringArray(".a.-", "c.c-", "..x<", "a..>", "c.a|", ".x.<", "w.c>", "..a>", "x..>", "c.g<", "...=", "a.a-", "k.x<", "..C<", "a..>", "x.c>", ".w.|", "c.a<", "g.f<", "a..>", "...=", "...=", "A.c-", "x.k>", "c.A<", "..f<", "C.a>", "w..>", "a.x|", "c.C<", "A.f|", "...=")
+quota = 190
+load = 0.4
+strength = 18.0
 runners = 0.02
 grace = 200.0
 reward = 60
