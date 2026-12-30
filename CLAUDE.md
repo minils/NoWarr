@@ -16,5 +16,5 @@ Crowd-Shooter für Android, Godot 4.8 (GDScript, Renderer Compatibility). Oberfl
 - Level neu schreiben: `godot --headless --path . -s tools/make_levels.gd`
 - Figuren neu backen: `godot --headless --path . -s tools/bake_crowd.gd -- <ordner mit entpackten KayKit-Repos>`
 
-Der Export braucht in `~/.config/godot/editor_settings-4.8.tres` die Pfade zu JDK, Android-SDK und `tools/debug.keystore`.
-Das ist ein reiner Debug-Schlüssel (Passwort `android`), damit sich Test-APKs überinstallieren lassen. Nie für den Play Store verwenden.
+Godot, Export-Vorlagen und Export-Pfade richtet `tools/setup_export.sh` ein (Android-SDK unter `/opt/android-sdk` vorausgesetzt).
+Signiert wird mit `tools/debug.keystore`. Das ist ein reiner Debug-Schlüssel (Passwort `android`), damit sich Test-APKs überinstallieren lassen. Nie für den Play Store verwenden.
