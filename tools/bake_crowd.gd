@@ -15,20 +15,20 @@ func _initialize() -> void:
 func _run() -> void:
 	var adv := _find("KayKit-Character-Pack-Adventures", "Characters/gltf/")
 	var ske := _find("KayKit-Character-Pack-Skeletons", "Characters/gltf/")
-	await _bake("archer", adv + "Rogue_Hooded.glb", ["2H_Crossbow", "Rogue_Cape"], 1900,
+	await _bake("archer", adv + "Rogue_Hooded.glb", ["2H_Crossbow", "Rogue_Cape"], 3200,
 		{"run": ["Running_A", "2H_Ranged_Aiming"], "idle": ["Idle", ""], "cheer": ["Cheer", ""]})
-	await _bake("knight", adv + "Knight.glb", ["1H_Sword", "Round_Shield", "Knight_Helmet", "Knight_Cape"], 1900,
+	await _bake("knight", adv + "Knight.glb", ["1H_Sword", "Round_Shield", "Knight_Helmet", "Knight_Cape"], 3200,
 		{"run": ["Running_A", ""], "idle": ["Idle", ""], "cheer": ["Cheer", ""]})
-	await _bake("mage", adv + "Mage.glb", ["2H_Staff", "Mage_Hat", "Mage_Cape"], 1900,
+	await _bake("mage", adv + "Mage.glb", ["2H_Staff", "Mage_Hat", "Mage_Cape"], 3200,
 		{"run": ["Running_A", "2H_Melee_Idle"], "idle": ["Idle", ""], "cheer": ["Cheer", ""]})
-	await _bake("minion", ske + "Skeleton_Minion.glb", [], 650,
+	await _bake("minion", ske + "Skeleton_Minion.glb", [], 1100,
 		{"walk": ["Walking_D_Skeletons", ""], "run": ["Running_C", ""], "death": ["Death_A", ""]})
-	await _bake("brute", ske + "Skeleton_Warrior.glb", ["Skeleton_Warrior_Helmet"], 1100,
+	await _bake("brute", ske + "Skeleton_Warrior.glb", ["Skeleton_Warrior_Helmet"], 2000,
 		{"walk": ["Walking_D_Skeletons", ""], "run": ["Running_C", ""], "death": ["Death_A", ""]})
 	var boss := {"idle": ["Idle_Combat", ""], "walk": ["Walking_D_Skeletons", ""], "taunt": ["Taunt", ""],
 		"slam": ["2H_Melee_Attack_Chop", ""], "cast": ["Spellcast_Raise", ""], "death": ["Death_A", ""]}
-	await _bake("boss_knight", ske + "Skeleton_Warrior.glb", ["Skeleton_Warrior_Helmet"], 2600, boss)
-	await _bake("boss_mage", ske + "Skeleton_Mage.glb", ["Skeleton_Mage_Hat"], 2600, boss)
+	await _bake("boss_knight", ske + "Skeleton_Warrior.glb", ["Skeleton_Warrior_Helmet"], 6000, boss)
+	await _bake("boss_mage", ske + "Skeleton_Mage.glb", ["Skeleton_Mage_Hat"], 6000, boss)
 	var dun := _find("KayKit-Dungeon-Remastered", "Assets/gltf/")
 	for n in ["chest.glb", "chest_gold.glb", "coin.gltf.glb", "floor_tile_large.gltf.glb", "floor_tile_large_rocks.gltf.glb",
 			"floor_dirt_large.gltf.glb", "floor_dirt_large_rocky.gltf.glb", "floor_tile_big_grate.gltf.glb",
@@ -36,7 +36,8 @@ func _run() -> void:
 			"wall_archedwindow_gated.gltf.glb", "wall_pillar.gltf.glb",
 			"pillar.gltf.glb", "pillar_decorated.gltf.glb", "column.gltf.glb", "rubble_half.gltf.glb", "rubble_large.gltf.glb",
 			"torch_lit.gltf.glb", "candle_triple.gltf.glb", "banner_green.gltf.glb", "banner_patternA_green.gltf.glb",
-			"banner_shield_yellow.gltf.glb", "banner_thin_yellow.gltf.glb", "trunk_medium_A.gltf.glb", "barrier_column.gltf.glb", "crates_stacked.gltf.glb"]:
+			"banner_shield_yellow.gltf.glb", "banner_thin_yellow.gltf.glb", "trunk_medium_A.gltf.glb", "barrier_column.gltf.glb", "crates_stacked.gltf.glb",
+			"barrel_large.gltf.glb", "sword_shield_broken.gltf.glb", "coin_stack_large.gltf.glb", "floor_tile_small_weeds_A.gltf.glb"]:
 		_prop("d_" + n.get_slice(".", 0), dun + n)
 	var hex := _find("KayKit-Medieval-Hexagon", "Assets/gltf/")
 	for n in ["tiles/base/hex_grass.gltf", "tiles/base/hex_water.gltf", "decoration/nature/trees_A_medium.gltf",
@@ -47,8 +48,18 @@ func _run() -> void:
 			"decoration/props/tent.gltf", "buildings/green/building_church_green.gltf",
 			"buildings/neutral/building_destroyed.gltf", "buildings/yellow/building_castle_yellow.gltf",
 			"buildings/yellow/building_tower_A_yellow.gltf", "buildings/green/building_home_A_green.gltf",
-			"buildings/neutral/fence_stone_straight.gltf"]:
+			"buildings/neutral/fence_stone_straight.gltf", "decoration/nature/cloud_big.gltf", "decoration/nature/cloud_small.gltf",
+			"decoration/nature/waterlily_A.gltf", "decoration/nature/waterplant_A.gltf", "decoration/nature/hills_B_trees.gltf",
+			"decoration/props/flag_yellow.gltf", "decoration/props/resource_lumber.gltf",
+			"buildings/green/building_windmill_green.gltf", "buildings/green/building_home_B_green.gltf",
+			"buildings/green/building_well_green.gltf", "buildings/neutral/building_grain.gltf"]:
 		_prop("h_" + n.get_file().get_slice(".", 0), hex + n)
+	var hal := _find("KayKit-Halloween-Bits", "Assets/gltf/")
+	for n in ["gravestone", "gravemarker_A", "gravemarker_B", "grave_A", "grave_B", "grave_A_destroyed", "crypt", "shrine_candles",
+			"tree_dead_large", "tree_dead_medium", "tree_dead_small", "post_lantern", "post_skull", "fence", "fence_broken", "fence_pillar",
+			"ribcage", "skull", "skull_candle", "bone_A", "coffin", "arch", "lantern_standing", "pumpkin_orange_jackolantern",
+			"tree_pine_orange_large", "tree_pine_orange_medium", "tree_pine_yellow_large", "tree_pine_yellow_medium"]:
+		_prop("b_" + n, hal + n + ".gltf")
 	quit()
 
 func _find(prefix: String, sub: String) -> String:
