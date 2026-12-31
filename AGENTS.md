@@ -3,15 +3,29 @@
 Crowd shooter for Android and Linux, Godot 4.8 (GDScript, Compatibility renderer). A squad runs up a track and shoots by itself, the player only steers left and right.
 This file is the single source of instructions; `CLAUDE.md` just includes it.
 
-## State (version 0.9.0)
+## State (version 0.9.1)
 Playable from start to end: map with 10 levels, 5 places, stars, upgrades, sound, swipe and tilt controls, English and German. All checks pass.
-0.9.0 has not been run on a phone by the agent. An early 0.1.x build ran at 90 to 104 FPS on the owner's phone. Load per picture, counted without a GPU in levels 1, 2, 3 and 6: 150 to 270 draw calls and up to 1.1 million triangles, against 95 to 240 and 0.9 million in 0.8.0. Most triangles are warriors (2400 each, a skeleton has 570). Watch the FPS counter (bottom left, debug builds).
+0.9.1 has not been run on a phone by the agent. An early 0.1.x build ran at 90 to 104 FPS on the owner's phone. Load per picture, counted without a GPU in levels 1, 2, 3 and 6: 150 to 270 draw calls and up to 1.1 million triangles, against 95 to 240 and 0.9 million in 0.8.0. Most triangles are warriors (2400 each, a skeleton has 570). Watch the FPS counter (bottom left, debug builds).
 
-## Start here: 0.9.0 waits for the owner's verdict
+## Start here: 0.9.1 waits for the owner's verdict
+**The verdicts on 0.5.0 to 0.7.0 were most likely about broken builds.** Every export silently lost the list of what happens in a level (`track`, later `specials`), because its default was `[]` instead of `PackedStringArray()`. The project was fine, so no test noticed. Found on 2026-12-31, when the owner reported that no enemies came in level 1 of 0.9.0. Exporting the old versions again showed what was left:
+
+| Version | Events in level 1, project and export | Affected |
+|---|---|---|
+| 0.5.0 | 182, 103 | all levels |
+| 0.6.0 | 619, 173 | all levels, hardly any difference between them |
+| 0.7.0 | 619, 173 | 1, 2, 6, 8, 9, 10; the four trial levels were complete |
+| 0.8.0 | 5025, 4948 | only the specials were missing in the same six |
+| 0.9.0 | 2761, 55 | 1, 6, 8, 9, 10 were nearly empty |
+
+So "boring, always the same" and "too few enemies" do not say much about the design of those versions. What the owner decided since then still stands.
+
 History of the verdicts:
 - 0.6.0: "The levels are really boring now. Exactly the same thing happens every time." Answer in 0.7.0: own rules for four trial levels, stars.
 - 0.7.0: **"Right direction, but still quite sluggish. Too slow overall. Too few enemies. Nothing to shoot at for longer to get more warriors. In the original game it is a stream of enemies rather than single clumps. The weapons have to get stronger over time to cope with the stream."** Answer in 0.8.0: faster, a stream, prison wagons, nine weapons.
 - 0.8.0: no verdict on playing it. A bot measured the owner's reference game instead (`docs/reference_gameplay.md`), and the owner agreed to build 0.9.0 from the five conclusions. While it was being built they added: **enemies shall run at the player at the end, "not like in the old version but like in Top War"**.
+
+- 0.9.0: "No enemies come in level 1", see above. Fixed in 0.9.1, which is otherwise the same.
 
 What is new in 0.9.0:
 - **Rows of targets on three lanes** (`LevelBuilder.rows`), one every 20 m, about three seconds. Most are on carts that the squad catches up with slowly (`PACE`), so four to five are in view on average, each for 15 seconds. About half as many enemies at once in return (65 to 120 on average).
@@ -84,8 +98,8 @@ Current design, open to change if it makes the game better: about 2 to 3 minutes
 
 ## Developing and testing
 - Play: `godot --path .` (drag the mouse, arrow keys or A/D, Esc = pause; with tilt controls the keys simulate the sensor)
-- **Check everything: `tools/check.sh`** (logic, UI, Linux build, screenshots in `build/shots/`)
-- Logic only: `godot --headless --path . -s tests/run_tests.gd` (includes a bot that plays all levels; also expects that standing still loses; `-- rules` skips the bot, `-- levels` runs only the bot)
+- **Check everything: `tools/check.sh`** (logic, UI, Linux build with the bot playing all levels in it, screenshots in `build/shots/`)
+- Logic only: `godot --headless --path . -s tests/run_tests.gd` (includes a bot that plays all levels; also expects that standing still loses; `-- rules` skips the bot, `-- levels` runs only the bot, `-- content` only looks at what the levels contain)
 - UI only: `xvfb-run -a godot --path . --audio-driver Dummy --resolution 360x780 -s tests/ui_flow.gd`
 - Screenshot: `xvfb-run -a godot --path . --audio-driver Dummy --fixed-fps 60 --resolution 720x1560 -s tests/shot.gd -- battle 1 5,20 <folder>` (the folder must exist)
 - Difficulty: `godot --headless --path . -s tools/tune.gd -- 1 3` (levels 1 to 3, about ten seconds each; the first line shows targets in view, enemies, squad and firepower against `might()`). Wanted: careful, average and clumsy players win everything, novices most of it, and three stars stay rare for all but the careful
@@ -97,14 +111,15 @@ Good to know:
 - Test builds have "Unlock all levels" in the settings on the map.
 - "Can't load EGL dynamic library": `apt-get install libegl1 libegl-mesa0`.
 - The Android emulator is not needed. It rendered the 3D world black, the real phone did not.
+- An exported `Packed...Array` property needs a default of the same type, `PackedStringArray()` and not `[]`, otherwise exports lose it.
 - After adding files run `godot --headless --path . --import` once, and commit the `.import` and `.uid` files.
 - The JSON parse error in the test output is intended (corrupt save test).
 - Without a GPU, frame rates in screenshots say nothing about the phone.
 
 ## Building
 - Setup: `tools/setup_export.sh` installs Godot, the export templates and the export paths (expects a JDK and the Android SDK in `/opt/android-sdk`)
-- Linux: `godot --headless --path . --export-debug Linux build/NoWarr.x86_64`
-- Android: `godot --headless --path . --export-debug Phone build/NoWarr.apk` (arm64), preset `Emulator` for x86_64
+- Presets: `Linux`, `Phone` (Android arm64), `Emulator` (Android x86_64)
+- **Always build with `tools/build.sh Phone` or `tools/build.sh Linux`.** It clears the cache of converted levels (Godot reuses them even if the script behind them has changed) and runs the tests inside the finished package. Never hand out an APK that has not passed this
 - Raise the version for every APK handed out: `config/version` in `project.godot`, `version/name` and `version/code` in `export_presets.cfg`
 - Regenerate levels: `godot --headless --path . -s tools/make_levels.gd`
 - Rebake figures and props: `godot --headless --path . -s tools/bake_crowd.gd -- <folder with unpacked KayKit repos>` (packs are on GitHub, see `assets/CREDITS.md`)

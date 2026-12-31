@@ -16,7 +16,9 @@ enum Rule { NONE, CHAIN, ESCORT, SIEGE, FLIGHT, CROSSING }
 @export var builder: GDScript                    ## places everything on the track, see LevelBuilder
 @export var distance := 800.0                    ## length of the track in metres; the squad runs 7 per second
 @export var reach := 36.0                        ## how far the squad shoots; shorter brings the action closer
-@export var track: PackedStringArray = []        ## what a march meets row by row, see LevelBuilder.rows()
+## What a march meets row by row, see LevelBuilder.rows(). The default must be a PackedStringArray: with a plain [] Godot
+## silently leaves the list out of every exported build, although it is there in the project.
+@export var track := PackedStringArray()
 @export var quota := 100                         ## CROSSING: prisoners to free for a full score
 @export var load := 0.45           ## share of that firepower which the stream of a march takes
 @export var strength := 14.0       ## expected damage per second at the start, see might()

@@ -1,6 +1,7 @@
 extends SceneTree
 ## godot --headless --path . -s tests/run_tests.gd
 ## The bot playing all levels takes longest. "-- rules" runs everything else, "-- levels" only the bot.
+## "-- content" only looks at what the levels contain. This and "-- levels" also run inside an exported game, see tools/build.sh.
 var fails := 0
 var checks := 0
 
@@ -26,14 +27,15 @@ func run(s: BattleSim, seconds: float) -> void:
 
 func _initialize() -> void:
 	var part := OS.get_cmdline_user_args()
-	if not "levels" in part:
+	if part.is_empty() or "rules" in part:
 		_units()
 		_things()
 		_rules()
 		_save()
 		_tilt()
 		_translations()
-	if not "rules" in part: _levels()
+	_content()
+	if part.is_empty() or "levels" in part: _levels()
 	print("%d checks, %d failures" % [checks, fails])
 	quit(1 if fails else 0)
 
@@ -205,7 +207,9 @@ func _things() -> void:
 	for k in range(1, 11): ok((load("res://levels/level_%02d.tres" % k).boss_name != "") == (k == 10), "Only level 10 has a boss (%d)" % k)
 	s = sim(); ok(s.aid(1000.0) < 0.5 and s.aid(1.0) == 1.0, "Only a weak squad gets help")
 	ok(is_equal_approx(s._pressure(1.0), 1.0) == false and s._pressure(1000.0) == 1.0, "Only a strong squad gets a tougher stream")
-	# Every level is a stream with a lot to shoot open next to it
+
+## Every level is a stream with a lot to shoot open next to it. Also runs in the exported game, which once lacked half of this.
+func _content() -> void:
 	for k in range(1, 11):
 		var lv: LevelData = load("res://levels/level_%02d.tres" % k)
 		var foes := 0; var kinds := {}; var arms := 0; var gap := 0.0; var at := 60.0
@@ -217,6 +221,7 @@ func _things() -> void:
 					if x.t != "thing": continue
 					kinds[x.kind] = kinds.get(x.kind, 0) + 1
 					if x.kind == "chest" or x.get("gift", "") == "weapon": arms += maxi(1, x.get("cells", 1))
+		ok(lv.rule != LevelData.Rule.NONE or lv.track.size() >= 28, "Level %d has its rows of targets (%d)" % [k, lv.track.size()])
 		ok(foes > 1200 and foes < 4500, "Level %d is a stream (%d enemies)" % [k, foes])
 		ok(gap < 55.0 or lv.rule in [LevelData.Rule.SIEGE, LevelData.Rule.CROSSING], "without long pauses (%.0f m)" % gap)
 		ok(kinds.get("arch", 0) >= 5 and kinds.get("cage", 0) >= 8 and kinds.get("convoy", 0) >= 3 and arms >= 4, "with plenty to shoot at: %s, %d weapons" % [kinds, arms])
