@@ -7,18 +7,30 @@ This file is the single source of instructions; `CLAUDE.md` just includes it.
 Playable from start to end: map with 10 levels, 5 places, stars, upgrades, sound, swipe and tilt controls, English and German. All checks pass.
 0.9.1 has not been run on a phone by the agent. An early 0.1.x build ran at 90 to 104 FPS on the owner's phone. Load per picture, counted without a GPU in levels 1, 2, 3 and 6: 150 to 270 draw calls and up to 1.1 million triangles, against 95 to 240 and 0.9 million in 0.8.0. Most triangles are warriors (2400 each, a skeleton has 570). Watch the FPS counter (bottom left, debug builds).
 
-## Start here: 0.9.1 waits for the owner's verdict
+## Start here: first good verdict, levels 3 to 10 still open
+On 0.9.1 the owner said (2027-01-01): **"Plays quite cool now. I have played the first 2 levels, they were fun."** So levels 1 and 2 are the reference for what works. There is no verdict on 3 to 10 yet.
+
 **The verdicts on 0.5.0 to 0.7.0 were most likely about broken builds.** Every export silently lost the list of what happens in a level (`track`, later `specials`), because its default was `[]` instead of `PackedStringArray()`. The project was fine, so no test noticed. Found on 2026-12-31, when the owner reported that no enemies came in level 1 of 0.9.0. Exporting the old versions again showed what was left:
 
 | Version | Events in level 1, project and export | Affected |
 |---|---|---|
-| 0.5.0 | 182, 103 | all levels |
-| 0.6.0 | 619, 173 | all levels, hardly any difference between them |
-| 0.7.0 | 619, 173 | 1, 2, 6, 8, 9, 10; the four trial levels were complete |
+| 0.5.0 | 182, 103 | all levels: three warriors against the great horde, nothing in between. The bot loses all ten, most after 30 to 40 s |
+| 0.6.0 | 619, 173 | all levels: only the opening and the great horde, 40 to 60 s instead of 150 to 215 s (level 10: the boss as well) |
+| 0.7.0 | 619, 173 | 1, 2, 6, 8, 9, 10 as in 0.6.0; the four trial levels were complete |
 | 0.8.0 | 5025, 4948 | only the specials were missing in the same six |
 | 0.9.0 | 2761, 55 | 1, 6, 8, 9, 10 were nearly empty |
 
-So "boring, always the same" and "too few enemies" do not say much about the design of those versions. What the owner decided since then still stands.
+So "much too hard and much too short" (0.5.0), "boring, always the same" (0.6.0) and "too few enemies" (0.7.0) do not say much about the design of those versions. What the owner decided since then still stands, but ask again before relying on a decision that came from one of them, above all "the boss only in level 10".
+
+Ideas that were built and then dropped without the owner ever having seen them as intended (look at them with `git show <commit>:scripts/data/level_data.gd`):
+
+| Idea | Where | Today |
+|---|---|---|
+| Fork: a wall in the middle, enemies on one side, a cage on the other | 0.5.0 to 0.8.0 | gone, only level 2 has a wall like that |
+| Narrow: a wall leaves one side open | 0.5.0 to 0.8.0 | gone, `BattleSim` still knows walls |
+| Fence with recruits behind it, the owner's own example | 0.5.0 to 0.8.0, intact only in levels 4 and 7 | in no level, `LevelBuilder.pen()` is still there but has no letter |
+| A boss with a name in every level, three ways of fighting (`c5ed2af`) | 0.5.0; two of them also in 0.1 to 0.4, which were complete | only the king in level 10 |
+| Portals, bells, crystals, altars, rune stones on the march | 0.5.0 to 0.8.0 | in levels 6, 8, 9 and 10, rune stones only in 2 and 10 |
 
 History of the verdicts:
 - 0.6.0: "The levels are really boring now. Exactly the same thing happens every time." Answer in 0.7.0: own rules for four trial levels, stars.
